@@ -1,0 +1,51 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Versión fija de llama.cpp contra la que se probó el puente JNI.
+  LLAMA_CPP_TAG: b12833
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clonar llama.cpp ${{ env.LLAMA_CPP_TAG }}
+        run: scripts/fetch-llama.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar APK release
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Renombrar APK
+        run: cp app/build/outputs/apk/release/app-release.apk agenda-prueba.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agenda-prueba-apk
+          path: agenda-prueba.apk
+
+      - name: Publicar en la release "prueba"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete prueba --yes --cleanup-tag || true
+          gh release create prueba agenda-prueba.apk \
+            --title "App de prueba (build ${{ github.run_number }})" \
+            --notes "Compilado desde ${{ github.sha }}. Instalá agenda-prueba.apk en el celular." \
+            --prerelease

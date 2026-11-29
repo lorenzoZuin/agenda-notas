@@ -42,13 +42,14 @@ class SpikeViewModel(app: Application) : AndroidViewModel(app) {
     var loadMs by mutableStateOf(0L)
     var rssAfterLoadMb by mutableStateOf(0L)
     var prepareMs by mutableStateOf(0.0)
+    var prepareSource by mutableStateOf("")
 
     // ---------- Pruebas ----------
     var busy by mutableStateOf<String?>(null)
-    val bench = mutableStateListOf<Triple<Caso, Parser.Result, Cuando>>()
+    val bench = mutableStateListOf<Pair<Caso, Interpretacion>>()
     var benchThreads by mutableStateOf(0)
     var freeText by mutableStateOf("")
-    var lastResult by mutableStateOf<Pair<Parser.Result, Cuando>?>(null)
+    var lastResult by mutableStateOf<Interpretacion?>(null)
     var rssPeakMb by mutableStateOf(0L)
 
     init {
@@ -136,9 +137,17 @@ class SpikeViewModel(app: Application) : AndroidViewModel(app) {
             bench.clear()
             lastResult = null
             // Procesa las instrucciones una vez y guarda el estado: es el costo fijo al abrir la app.
-            busy = "Preparando instrucciones (una sola vez)…"
-            run("hola")
+            // Si ya están guardadas en disco para este modelo y este prompt, se cargan al instante.
+            busy = "Preparando instrucciones…"
+            val cache = File(getApplication<Application>().filesDir,
+                "prefijo-${spec.fileName}-${Parser.SYSTEM_PROMPT.hashCode().toUInt()}.bin")
+            val desdeDisco = cache.exists() && withContext(LlamaBridge.dispatcher) {
+                LlamaBridge.nativeLoadPrefix(h, cache.absolutePath)
+            }
+            val r = run("hola").r
             prepareMs = lastPrepare
+            prepareSource = if (desdeDisco && r.nReused > 0) "desde disco" else "procesadas"
+            if (r.nReused == 0) withContext(LlamaBridge.dispatcher) { LlamaBridge.nativeSavePrefix(h, cache.absolutePath) }
         }
         busy = null
     }
@@ -159,7 +168,7 @@ class SpikeViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Pruebas ----------
     private var lastPrepare = 0.0
 
-    private suspend fun run(text: String): Pair<Parser.Result, Cuando> {
+    private suspend fun run(text: String): Interpretacion {
         val h = handle
         val raw = withContext(LlamaBridge.dispatcher) {
             LlamaBridge.nativeRun(h, Parser.SYSTEM_PROMPT, Parser.userMessage(text), Parser.GRAMMAR, 64)
@@ -167,7 +176,7 @@ class SpikeViewModel(app: Application) : AndroidViewModel(app) {
         rssPeakMb = maxOf(rssPeakMb, rssMb())
         val r = Parser.parseRun(text, raw)
         lastPrepare = r.tPromptMs
-        return r to DateParser.parse(text, LocalDate.now())
+        return Interpretacion(r, DateParser.parse(text, LocalDate.now()))
     }
 
     fun runBenchmark() = viewModelScope.launch {
@@ -176,8 +185,7 @@ class SpikeViewModel(app: Application) : AndroidViewModel(app) {
         benchThreads = threads
         CASOS.forEachIndexed { i, c ->
             busy = "Frase ${i + 1}/${CASOS.size}…"
-            val (r, w) = run(c.texto)
-            bench.add(Triple(c, r, w))
+            bench.add(c to run(c.texto))
         }
         busy = null
     }
@@ -216,38 +224,39 @@ class SpikeViewModel(app: Application) : AndroidViewModel(app) {
             sb.appendLine("Info: $modelInfo")
             sb.appendLine("Carga: $loadMs ms | RAM proceso tras cargar: $rssAfterLoadMb MB | pico: $rssPeakMb MB")
         }
-        if (loadedName != null) sb.appendLine(String.format(Locale.US, "Preparar instrucciones (1 vez): %.0f ms", prepareMs))
+        if (loadedName != null) sb.appendLine(String.format(Locale.US, "Preparar instrucciones: %.0f ms (%s)", prepareMs, prepareSource))
         if (bench.isNotEmpty()) {
-            sb.appendLine("Benchmark con $benchThreads hilos (tipo=IA, fecha/hora=reglas):")
-            var okTipo = 0; var okFecha = 0; var okHora = 0
-            bench.forEachIndexed { i, (c, r, w) ->
-                val (t, f, h) = Parser.check(c, r, w)
-                if (t) okTipo++
-                if (f) okFecha++
-                if (h) okHora++
+            sb.appendLine("Benchmark con $benchThreads hilos (tipo/lugar=IA, fecha/hora=reglas):")
+            var okTipo = 0; var okFecha = 0; var okHora = 0; var okLugar = 0
+            bench.forEachIndexed { i, (c, x) ->
+                val ok = Parser.check(c, x.r, x.w)
+                if (ok.tipo) okTipo++
+                if (ok.fecha) okFecha++
+                if (ok.hora) okHora++
+                if (ok.lugar) okLugar++
                 sb.appendLine(
                     String.format(
-                        Locale.US, "%d) %s%s%s %.0f ms (prompt %d/%d tok %.0f ms, restaurar %.0f ms, gen %d tok %.1f t/s) %s | %s %s",
-                        i + 1, if (t) "T" else "t", if (f) "F" else "f", if (h) "H" else "h",
-                        r.tTotalMs, r.nEval, r.nPrompt, r.tPromptMs, r.tRestoreMs, r.nGen, r.genTokPerSec,
-                        r.error ?: r.output, w.fecha ?: w.clave ?: "-", w.hora ?: "-",
+                        Locale.US, "%d) %s%s%s%s %.0f ms (prompt %d tok, gen %d tok %.1f t/s) %s",
+                        i + 1, if (ok.tipo) "T" else "t", if (ok.fecha) "F" else "f", if (ok.hora) "H" else "h",
+                        if (ok.lugar) "L" else "l", x.r.tTotalMs, x.r.nEval, x.r.nGen, x.r.genTokPerSec,
+                        x.r.error ?: x.resumen(),
                     )
                 )
             }
-            val totals = bench.map { it.second.tTotalMs }.sorted()
+            val totals = bench.map { it.second.r.tTotalMs }.sorted()
+            val n = bench.size
             sb.appendLine(
                 String.format(
                     Locale.US,
-                    "Aciertos: tipo %d/%d, fecha %d/%d, hora %d/%d | mediana %.0f ms | máx %.0f ms | gen %.1f t/s | estado %d KB",
-                    okTipo, bench.size, okFecha, bench.size, okHora, bench.size,
-                    totals[totals.size / 2], totals.last(),
-                    bench.map { it.second.genTokPerSec }.average(), bench.first().second.stateKb,
+                    "Aciertos: tipo %d/%d, fecha %d/%d, hora %d/%d, lugar %d/%d | mediana %.0f ms | máx %.0f ms | gen %.1f t/s | estado %d KB",
+                    okTipo, n, okFecha, n, okHora, n, okLugar, n, totals[totals.size / 2], totals.last(),
+                    bench.map { it.second.r.genTokPerSec }.average(), bench.first().second.r.stateKb,
                 )
             )
-            sb.appendLine("(T/F/H mayúscula = acierto en tipo/fecha/hora)")
+            sb.appendLine("(T/F/H/L mayúscula = acierto en tipo/fecha/hora/lugar)")
         }
-        lastResult?.let { (r, w) ->
-            sb.appendLine("Última frase libre: \"${r.input}\" → ${r.output} | ${w.fecha ?: "-"} ${w.hora ?: "-"} (${r.tTotalMs.toInt()} ms)")
+        lastResult?.let {
+            sb.appendLine("Última frase libre: \"${it.r.input}\" → ${it.resumen()} (${it.r.tTotalMs.toInt()} ms)")
         }
         return sb.toString()
     }

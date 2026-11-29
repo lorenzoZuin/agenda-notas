@@ -133,8 +133,8 @@ fun SpikeScreen(vm: SpikeViewModel) {
                 HorizontalDivider()
                 Text("Cargado: $loaded", fontWeight = FontWeight.Medium)
                 Small(vm.modelInfo)
-                Small(String.format(Locale.US, "Carga %d ms · instrucciones %.1f s · RAM %d MB",
-                    vm.loadMs, vm.prepareMs / 1000, vm.rssAfterLoadMb))
+                Small(String.format(Locale.US, "Carga %d ms · instrucciones %.1f s (%s) · RAM %d MB",
+                    vm.loadMs, vm.prepareMs / 1000, vm.prepareSource, vm.rssAfterLoadMb))
             } else if (vm.modelInfo.isNotBlank()) {
                 Small(vm.modelInfo)
             }
@@ -144,13 +144,11 @@ fun SpikeScreen(vm: SpikeViewModel) {
         Section("3. Interpretar frases") {
             val enabled = vm.loadedName != null && vm.busy == null
             Button(onClick = { vm.runBenchmark() }, enabled = enabled) { Text("Correr las ${CASOS.size} frases de prueba") }
-            vm.bench.forEachIndexed { i, (c, r, w) ->
-                val (t, f, h) = Parser.check(c, r, w)
-                Small(
-                    String.format(Locale.US, "%d) %s · %.1f s · %s", i + 1,
-                        listOf(t, f, h).count { it }.let { "$it/3" }, r.tTotalMs / 1000, c.texto)
-                )
-                Small("   → ${r.error ?: r.output} · ${w.fecha ?: "-"} ${w.hora ?: ""}", mono = true)
+            vm.bench.forEachIndexed { i, (c, x) ->
+                val ok = Parser.check(c, x.r, x.w)
+                val n = listOf(ok.tipo, ok.fecha, ok.hora, ok.lugar).count { it }
+                Small(String.format(Locale.US, "%d) %d/4 · %.1f s · %s", i + 1, n, x.r.tTotalMs / 1000, c.texto))
+                Small("   → ${x.r.error ?: x.resumen()}", mono = true)
             }
             HorizontalDivider()
             OutlinedTextField(
@@ -160,10 +158,10 @@ fun SpikeScreen(vm: SpikeViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedButton(onClick = { vm.interpret() }, enabled = enabled && vm.freeText.isNotBlank()) { Text("Interpretar") }
-            vm.lastResult?.let { (r, w) ->
-                Small(r.error ?: r.output, mono = true)
-                Small("Fecha: ${w.fecha ?: "-"} · Hora: ${w.hora ?: "-"}")
-                Small(String.format(Locale.US, "%.1f s · gen %.1f tok/s", r.tTotalMs / 1000, r.genTokPerSec))
+            vm.lastResult?.let { x ->
+                Text(x.r.error ?: x.resumen(), fontWeight = FontWeight.Medium)
+                Small(x.r.output, mono = true)
+                Small(String.format(Locale.US, "%.1f s · gen %.1f tok/s", x.r.tTotalMs / 1000, x.r.genTokPerSec))
             }
         }
 

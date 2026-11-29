@@ -325,6 +325,50 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeRun(JNIEnv * env, jobject, jlong 
     return to_jstring(env, res);
 }
 
+// Guarda en disco el checkpoint del prefijo: [magic][n_tokens][tokens][n_bytes][estado].
+JNIEXPORT jboolean JNICALL
+Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeSavePrefix(JNIEnv * env, jobject, jlong handle, jstring jpath) {
+    auto * e = (Engine *) handle;
+    if (e->prefix_tokens.empty() || e->prefix_state.empty()) return JNI_FALSE;
+    FILE * f = fopen(jstr(env, jpath).c_str(), "wb");
+    if (!f) return JNI_FALSE;
+    const uint32_t magic = 0x41474E44;  // "AGND"
+    const uint64_t nt = e->prefix_tokens.size(), nb = e->prefix_state.size();
+    bool ok = fwrite(&magic, sizeof(magic), 1, f) == 1 && fwrite(&nt, sizeof(nt), 1, f) == 1 &&
+              fwrite(e->prefix_tokens.data(), sizeof(llama_token), nt, f) == nt &&
+              fwrite(&nb, sizeof(nb), 1, f) == 1 && fwrite(e->prefix_state.data(), 1, nb, f) == nb;
+    fclose(f);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+// Carga el checkpoint. Si no corresponde al prompt actual o al modelo, nativeRun lo detecta y reprocesa.
+JNIEXPORT jboolean JNICALL
+Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeLoadPrefix(JNIEnv * env, jobject, jlong handle, jstring jpath) {
+    auto * e = (Engine *) handle;
+    FILE * f = fopen(jstr(env, jpath).c_str(), "rb");
+    if (!f) return JNI_FALSE;
+    uint32_t magic = 0;
+    uint64_t nt = 0, nb = 0;
+    bool ok = fread(&magic, sizeof(magic), 1, f) == 1 && magic == 0x41474E44 && fread(&nt, sizeof(nt), 1, f) == 1 &&
+              nt > 0 && nt < 100000;
+    std::vector<llama_token> toks;
+    std::vector<uint8_t> state;
+    if (ok) {
+        toks.resize(nt);
+        ok = fread(toks.data(), sizeof(llama_token), nt, f) == nt && fread(&nb, sizeof(nb), 1, f) == 1 && nb > 0 &&
+             nb < (1ull << 31);
+    }
+    if (ok) {
+        state.resize(nb);
+        ok = fread(state.data(), 1, nb, f) == nb;
+    }
+    fclose(f);
+    if (!ok) return JNI_FALSE;
+    e->prefix_tokens = std::move(toks);
+    e->prefix_state = std::move(state);
+    return JNI_TRUE;
+}
+
 JNIEXPORT void JNICALL
 Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeFree(JNIEnv *, jobject, jlong handle) {
     auto * e = (Engine *) handle;

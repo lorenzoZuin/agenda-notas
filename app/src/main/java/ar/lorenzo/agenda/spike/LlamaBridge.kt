@@ -21,5 +21,7 @@ object LlamaBridge {
     external fun nativeSetThreads(handle: Long, nThreads: Int)
     external fun nativeClearCache(handle: Long)
     external fun nativeRun(handle: Long, system: String, user: String, grammar: String, maxTokens: Int): String
+    external fun nativeSavePrefix(handle: Long, path: String): Boolean
+    external fun nativeLoadPrefix(handle: Long, path: String): Boolean
     external fun nativeFree(handle: Long)
 }

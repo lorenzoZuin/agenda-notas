@@ -96,7 +96,7 @@ fun SpikeScreen(vm: SpikeViewModel) {
         Section("1. Voz") {
             Text("En el dispositivo: ${yesNo(vm.voice.onDeviceAvailable)} · Estándar: ${yesNo(vm.voice.standardAvailable)}")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("es-AR", "es-US", "es-ES").forEach { l ->
+                listOf("es-US", "es-ES", "es-AR").forEach { l ->
                     Choice(l, vm.lang == l) { vm.lang = l }
                 }
             }
@@ -133,7 +133,8 @@ fun SpikeScreen(vm: SpikeViewModel) {
                 HorizontalDivider()
                 Text("Cargado: $loaded", fontWeight = FontWeight.Medium)
                 Small(vm.modelInfo)
-                Small("Carga ${vm.loadMs} ms · RAM ${vm.rssAfterLoadMb} MB")
+                Small(String.format(Locale.US, "Carga %d ms · instrucciones %.1f s · RAM %d MB",
+                    vm.loadMs, vm.prepareMs / 1000, vm.rssAfterLoadMb))
             } else if (vm.modelInfo.isNotBlank()) {
                 Small(vm.modelInfo)
             }
@@ -142,14 +143,14 @@ fun SpikeScreen(vm: SpikeViewModel) {
         // ---------------- 3. Pruebas ----------------
         Section("3. Interpretar frases") {
             val enabled = vm.loadedName != null && vm.busy == null
-            Button(onClick = { vm.runBenchmark() }, enabled = enabled) { Text("Correr las 10 frases de prueba") }
-            vm.bench.forEachIndexed { i, (c, r) ->
-                val (t, h, f) = Parser.check(c, r)
+            Button(onClick = { vm.runBenchmark() }, enabled = enabled) { Text("Correr las ${CASOS.size} frases de prueba") }
+            vm.bench.forEachIndexed { i, (c, r, w) ->
+                val (t, f, h) = Parser.check(c, r, w)
                 Small(
                     String.format(Locale.US, "%d) %s · %.1f s · %s", i + 1,
-                        listOf(t, h, f).count { it }.let { "$it/3" }, r.tTotalMs / 1000, c.text)
+                        listOf(t, f, h).count { it }.let { "$it/3" }, r.tTotalMs / 1000, c.texto)
                 )
-                Small("   → ${r.error ?: r.output}", mono = true)
+                Small("   → ${r.error ?: r.output} · ${w.fecha ?: "-"} ${w.hora ?: ""}", mono = true)
             }
             HorizontalDivider()
             OutlinedTextField(
@@ -159,9 +160,10 @@ fun SpikeScreen(vm: SpikeViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedButton(onClick = { vm.interpret() }, enabled = enabled && vm.freeText.isNotBlank()) { Text("Interpretar") }
-            vm.lastResult?.let {
-                Small(it.error ?: it.output, mono = true)
-                Small(String.format(Locale.US, "%.1f s · gen %.1f tok/s", it.tTotalMs / 1000, it.genTokPerSec))
+            vm.lastResult?.let { (r, w) ->
+                Small(r.error ?: r.output, mono = true)
+                Small("Fecha: ${w.fecha ?: "-"} · Hora: ${w.hora ?: "-"}")
+                Small(String.format(Locale.US, "%.1f s · gen %.1f tok/s", r.tTotalMs / 1000, r.genTokPerSec))
             }
         }
 

@@ -1,7 +1,7 @@
 // Puente JNI mínimo entre Kotlin y llama.cpp para la prueba de rendimiento.
 // - Carga un modelo GGUF en CPU.
 // - Ejecuta un prompt con la plantilla de chat del modelo.
-// - Reusa la caché KV del prefijo común (system prompt) entre llamadas.
+// - Guarda el estado tras el system prompt y lo restaura en cada llamada.
 // - Restringe la salida con una gramática GBNF (JSON válido siempre).
 // - Devuelve métricas de tiempo en un JSON.
 
@@ -29,8 +29,10 @@ struct Engine {
     llama_model * model = nullptr;
     llama_context * ctx = nullptr;
     const llama_vocab * vocab = nullptr;
-    std::vector<llama_token> cached;  // tokens presentes en la caché KV (secuencia 0)
-    std::string last_error;
+    // Checkpoint del estado tras procesar el prefijo (system prompt). Funciona también con
+    // modelos híbridos/recurrentes (Qwen3.5), que no permiten recortar la caché a mitad de camino.
+    std::vector<llama_token> prefix_tokens;
+    std::vector<uint8_t> prefix_state;
 };
 
 using Clock = std::chrono::steady_clock;
@@ -227,7 +229,8 @@ JNIEXPORT void JNICALL
 Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeClearCache(JNIEnv *, jobject, jlong handle) {
     auto * e = (Engine *) handle;
     llama_memory_clear(llama_get_memory(e->ctx), true);
-    e->cached.clear();
+    e->prefix_tokens.clear();
+    e->prefix_state.clear();
 }
 
 // Ejecuta system + user y devuelve un JSON con la salida y las métricas.
@@ -236,34 +239,55 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeRun(JNIEnv * env, jobject, jlong 
                                                     jstring juser, jstring jgrammar, jint max_tokens) {
     auto * e = (Engine *) handle;
     const auto t_start = Clock::now();
+    llama_memory_t mem = llama_get_memory(e->ctx);
 
-    const std::string prompt = apply_template(e->model, jstr(env, jsystem), jstr(env, juser));
-    std::vector<llama_token> toks = tokenize(e->vocab, prompt, true);
-    const int n_ctx = (int) llama_n_ctx(e->ctx);
-    if ((int) toks.size() + max_tokens >= n_ctx) {
+    // Se arma la plantilla con un marcador en lugar del mensaje para separar el prefijo fijo
+    // (system + inicio del turno del usuario) del resto, que cambia en cada llamada.
+    static const std::string MARK = "@@MSG_USUARIO@@";
+    const std::string tmpl = apply_template(e->model, jstr(env, jsystem), MARK);
+    const size_t pos = tmpl.find(MARK);
+    std::string prefix_str = pos == std::string::npos ? "" : tmpl.substr(0, pos);
+    std::string rest_str = pos == std::string::npos ? apply_template(e->model, jstr(env, jsystem), jstr(env, juser))
+                                                    : jstr(env, juser) + tmpl.substr(pos + MARK.size());
+
+    std::vector<llama_token> prefix = tokenize(e->vocab, prefix_str, true);
+    std::vector<llama_token> rest = tokenize(e->vocab, rest_str, prefix.empty());
+    const int n_prompt = (int) (prefix.size() + rest.size());
+    if (n_prompt + max_tokens >= (int) llama_n_ctx(e->ctx)) {
         return to_jstring(env, "{\"error\":\"prompt demasiado largo para el contexto\"}");
     }
 
-    // Prefijo común con lo que ya está en la caché KV.
-    size_t n_keep = 0;
-    while (n_keep < e->cached.size() && n_keep < toks.size() && e->cached[n_keep] == toks[n_keep]) n_keep++;
-    if (n_keep == toks.size() && n_keep > 0) n_keep--;  // hace falta decodificar al menos 1 token para tener logits
-    if (!llama_memory_seq_rm(llama_get_memory(e->ctx), 0, (llama_pos) n_keep, -1)) {
-        // Modelos híbridos/recurrentes (ej. Qwen3.5) no permiten recortar a mitad de secuencia:
-        // se borra todo y se reprocesa el prompt completo.
-        llama_memory_clear(llama_get_memory(e->ctx), true);
-        n_keep = 0;
-    }
-    e->cached.resize(n_keep);
-
     const auto t_prompt0 = Clock::now();
-    const int n_eval = (int) (toks.size() - n_keep);
-    if (!decode_tokens(e, toks.data() + n_keep, n_eval)) {
-        llama_memory_clear(llama_get_memory(e->ctx), true);
-        e->cached.clear();
+    llama_memory_clear(mem, true);
+    int n_reused = 0;
+    double t_restore_ms = 0;
+    bool restored = false;
+    if (!prefix.empty() && prefix == e->prefix_tokens && !e->prefix_state.empty()) {
+        auto t0 = Clock::now();
+        size_t n = llama_state_seq_set_data(e->ctx, e->prefix_state.data(), e->prefix_state.size(), 0);
+        t_restore_ms = ms_since(t0);
+        if (n > 0) {
+            restored = true;
+            n_reused = (int) prefix.size();
+        } else {
+            llama_memory_clear(mem, true);
+        }
+    }
+    if (!restored && !prefix.empty()) {
+        if (!decode_tokens(e, prefix.data(), (int) prefix.size())) {
+            llama_memory_clear(mem, true);
+            return to_jstring(env, "{\"error\":\"falló llama_decode del prefijo\"}");
+        }
+        e->prefix_tokens = prefix;
+        e->prefix_state.resize(llama_state_seq_get_size(e->ctx, 0));
+        size_t n = llama_state_seq_get_data(e->ctx, e->prefix_state.data(), e->prefix_state.size(), 0);
+        e->prefix_state.resize(n);
+    }
+    const int n_eval = n_prompt - n_reused;
+    if (!decode_tokens(e, rest.data(), (int) rest.size())) {
+        llama_memory_clear(mem, true);
         return to_jstring(env, "{\"error\":\"falló llama_decode del prompt\"}");
     }
-    e->cached.insert(e->cached.end(), toks.begin() + n_keep, toks.end());
     const double t_prompt_ms = ms_since(t_prompt0);
 
     const std::string gstr = jstr(env, jgrammar);
@@ -286,17 +310,17 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeRun(JNIEnv * env, jobject, jlong 
         out += piece(e->vocab, t);
         if (t_first_token_ms < 0) t_first_token_ms = ms_since(t_start);
         if (!decode_tokens(e, &t, 1)) break;
-        e->cached.push_back(t);
     }
     const double t_gen_ms = ms_since(t_gen0);
     if (grammar) llama_sampler_free(grammar);
 
-    char metrics[512];
+    char metrics[640];
     snprintf(metrics, sizeof(metrics),
-             "\"n_prompt\":%d,\"n_reused\":%d,\"n_eval\":%d,\"t_prompt_ms\":%.1f,"
-             "\"n_gen\":%d,\"t_gen_ms\":%.1f,\"t_grammar_ms\":%.1f,\"t_first_ms\":%.1f,\"t_total_ms\":%.1f",
-             (int) toks.size(), (int) n_keep, n_eval, t_prompt_ms, n_gen, t_gen_ms, t_grammar_ms,
-             t_first_token_ms, ms_since(t_start));
+             "\"n_prompt\":%d,\"n_reused\":%d,\"n_eval\":%d,\"t_prompt_ms\":%.1f,\"t_restore_ms\":%.1f,"
+             "\"state_kb\":%d,\"n_gen\":%d,\"t_gen_ms\":%.1f,\"t_grammar_ms\":%.1f,\"t_first_ms\":%.1f,"
+             "\"t_total_ms\":%.1f",
+             n_prompt, n_reused, n_eval, t_prompt_ms, t_restore_ms, (int) (e->prefix_state.size() / 1024), n_gen,
+             t_gen_ms, t_grammar_ms, t_first_token_ms, ms_since(t_start));
     std::string res = "{\"output\":\"" + json_escape(out) + "\"," + metrics + "}";
     return to_jstring(env, res);
 }

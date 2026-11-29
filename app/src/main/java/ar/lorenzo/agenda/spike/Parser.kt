@@ -6,62 +6,54 @@ import org.json.JSONObject
 object Parser {
 
     val SYSTEM_PROMPT = """
-Convertís mensajes en español rioplatense en JSON para una agenda personal.
-Campos:
-- tipo: "evento" (algo en un día u hora: turnos, reuniones, cumpleaños), "tarea" (algo que hay que hacer, sin hora fija), "nota" (información o registro para guardar), "consulta" (una pregunta sobre la agenda, las tareas o las notas).
-- texto: descripción corta, sin la fecha ni la hora.
-- fecha: la expresión de fecha tal como aparece ("hoy", "mañana", "el viernes", "12 de marzo") o null.
-- hora: HH:MM en formato 24 horas o null. "las 3 de la tarde" = "15:00".
+Clasificás mensajes en español rioplatense para una agenda personal y respondés solo JSON.
+- tipo:
+  "evento": algo que pasa en un día u hora (turno, reunión, cumpleaños, partido).
+  "tarea": algo que hay que hacer, sin hora fija.
+  "nota": información o un registro para guardar.
+  "consulta": la persona quiere saber algo de su agenda, tareas o notas, aunque no haya signos de pregunta ("qué tengo", "me gustaría saber", "decime si").
+- texto: resumen corto del mensaje actual, sin la fecha ni la hora. Nunca copies texto de los ejemplos.
 Ejemplos:
-Mensaje: el viernes a las 9 de la mañana vacuna del perro
-JSON: {"tipo": "evento", "texto": "vacuna del perro", "fecha": "el viernes", "hora": "09:00"}
+Mensaje: el viernes a las 9 vacuna del perro
+JSON: {"tipo": "evento", "texto": "vacuna del perro"}
 Mensaje: hay que renovar el seguro del auto
-JSON: {"tipo": "tarea", "texto": "renovar el seguro del auto", "fecha": null, "hora": null}
+JSON: {"tipo": "tarea", "texto": "renovar el seguro del auto"}
 Mensaje: hoy corrí 5 km y me sentí bien
-JSON: {"tipo": "nota", "texto": "corrí 5 km y me sentí bien", "fecha": "hoy", "hora": null}
-Mensaje: ¿qué eventos tengo esta semana?
-JSON: {"tipo": "consulta", "texto": "eventos de esta semana", "fecha": "esta semana", "hora": null}
-Respondé solo con el JSON.
+JSON: {"tipo": "nota", "texto": "corrí 5 km y me sentí bien"}
+Mensaje: qué tengo el sábado
+JSON: {"tipo": "consulta", "texto": "agenda del sábado"}
+Mensaje: me quedó algo pendiente
+JSON: {"tipo": "consulta", "texto": "tareas pendientes"}
+Mensaje: anotá que el auto hace un ruido raro
+JSON: {"tipo": "nota", "texto": "el auto hace un ruido raro"}
+Mensaje: el 20 a las 15 turno con el traumatólogo
+JSON: {"tipo": "evento", "texto": "turno con el traumatólogo"}
+Mensaje: acordate de mandarle el presupuesto a Carlos
+JSON: {"tipo": "tarea", "texto": "mandarle el presupuesto a Carlos"}
 """.trim()
 
-    // GBNF: la salida siempre es un JSON con estos 4 campos, en este orden.
+    // GBNF: la salida siempre es {"tipo": ..., "texto": ...}. Fecha y hora las resuelve DateParser.
     val GRAMMAR = """
-root ::= "{\"tipo\": " tipo ", \"texto\": " str ", \"fecha\": " (str | "null") ", \"hora\": " hora "}"
+root ::= "{\"tipo\": " tipo ", \"texto\": " str "}"
 tipo ::= "\"nota\"" | "\"tarea\"" | "\"evento\"" | "\"consulta\""
-hora ::= "null" | "\"" [0-2] [0-9] ":" [0-5] [0-9] "\""
 str ::= "\"" char{0,80} "\""
 char ::= [^"\\\x7F\x00-\x1F] | "\\" ["\\/bfnrt]
 """.trim()
 
     fun userMessage(text: String) = "Mensaje: ${text.trim()}"
 
-    data class Case(val text: String, val tipo: String, val hora: String?, val tieneFecha: Boolean)
-
-    val CASES = listOf(
-        Case("Mañana a las 10 tengo turno con el dentista", "evento", "10:00", true),
-        Case("Tengo que llamar al plomero", "tarea", null, false),
-        Case("Hoy terminé el informe y la reunión salió bien", "nota", null, true),
-        Case("¿Qué tengo para el jueves?", "consulta", null, true),
-        Case("Reunión con el equipo el martes a las cuatro de la tarde", "evento", "16:00", true),
-        Case("Acordate de comprar pan cuando salgas", "tarea", null, false),
-        Case("¿Qué tareas tengo pendientes?", "consulta", null, false),
-        Case("El cumpleaños de Juan es el 3 de diciembre", "evento", null, true),
-        Case("Anotá que la clave del wifi de la oficina la tiene Marta", "nota", null, false),
-        Case("Pasado mañana a las 21:30 cena en lo de mis viejos", "evento", "21:30", true),
-    )
-
     data class Result(
         val input: String,
         val output: String,
         val tipo: String?,
         val texto: String?,
-        val fecha: String?,
-        val hora: String?,
         val validJson: Boolean,
         val nPrompt: Int,
         val nReused: Int,
         val nEval: Int,
         val tPromptMs: Double,
+        val tRestoreMs: Double,
+        val stateKb: Int,
         val nGen: Int,
         val tGenMs: Double,
         val tGrammarMs: Double,
@@ -83,13 +75,13 @@ char ::= [^"\\\x7F\x00-\x1F] | "\\" ["\\/bfnrt]
             output = out,
             tipo = field("tipo"),
             texto = field("texto"),
-            fecha = field("fecha"),
-            hora = field("hora"),
             validJson = parsed != null,
             nPrompt = m?.optInt("n_prompt") ?: 0,
             nReused = m?.optInt("n_reused") ?: 0,
             nEval = m?.optInt("n_eval") ?: 0,
             tPromptMs = m?.optDouble("t_prompt_ms") ?: 0.0,
+            tRestoreMs = m?.optDouble("t_restore_ms") ?: 0.0,
+            stateKb = m?.optInt("state_kb") ?: 0,
             nGen = m?.optInt("n_gen") ?: 0,
             tGenMs = m?.optDouble("t_gen_ms") ?: 0.0,
             tGrammarMs = m?.optDouble("t_grammar_ms") ?: 0.0,
@@ -98,9 +90,7 @@ char ::= [^"\\\x7F\x00-\x1F] | "\\" ["\\/bfnrt]
         )
     }
 
-    fun check(c: Case, r: Result): Triple<Boolean, Boolean, Boolean> = Triple(
-        r.tipo == c.tipo,
-        r.hora == c.hora,
-        (r.fecha != null) == c.tieneFecha,
-    )
+    /** Aciertos en (tipo por IA, fecha por reglas, hora por reglas). */
+    fun check(c: Caso, r: Result, w: Cuando): Triple<Boolean, Boolean, Boolean> =
+        Triple(r.tipo == c.tipo, w.clave == c.clave, w.hora == c.hora)
 }

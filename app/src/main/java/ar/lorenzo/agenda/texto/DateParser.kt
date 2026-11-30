@@ -300,7 +300,10 @@ object DateParser {
 
     /** Quita del texto las fechas/horas (y el lugar, si se indica). Conserva tildes y mayúsculas del original. */
     fun limpiarTexto(texto: String, lugar: String?): String {
+        // "4 p.m." pasa a "4 de la tarde" para que lo quiten las reglas de hora.
         var s = texto
+            .replace(Regex("(\\d)\\s?[pP]\\.?\\s?[mM]\\b\\.?")) { "${it.groupValues[1]} de la tarde" }
+            .replace(Regex("(\\d)\\s?[aA]\\.?\\s?[mM]\\b\\.?")) { "${it.groupValues[1]} de la mañana" }
         for (re in QUITAR) {
             val n = base(s)
             s = re.findAll(n).toList().asReversed().fold(s) { acc, m -> acc.removeRange(m.range) }
@@ -312,7 +315,7 @@ object DateParser {
         }
         s = s.replace(Regex("\\s+"), " ").trim()
         // Preposiciones que quedan colgando en los extremos.
-        val colgantes = Regex("^(?:el|la|a|para|de|del|desde|hasta|en|y)\\s+|\\s+(?:el|la|a|para|de|del|desde|hasta|en|y)$", RegexOption.IGNORE_CASE)
+        val colgantes = Regex("^(?:el|la|a|para|de|del|desde|hasta|en|y)\\s+|\\s+(?:el|la|a|para|de|del|desde|hasta|en|y|es|son|que)$", RegexOption.IGNORE_CASE)
         repeat(3) { s = s.replace(colgantes, "").trim() }
         return s.ifEmpty { texto.trim() }
     }

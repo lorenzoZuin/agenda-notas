@@ -42,9 +42,16 @@ class Procesador(private val repo: Repositorio, private val motor: Motor) {
         val cuando = DateParser.parse(frase, hoy)
         val ia = motor.clasificar(frase)
         val tipo = ia?.tipo?.let { Reglas.ajustar(it, cuando) } ?: Reglas.tipoSinIA(frase, cuando)
-        val lugar = ia?.lugar
         val base = ia?.texto ?: Reglas.quitarPrefijos(frase)
-        val texto = if (tipo == Tipo.CONSULTA) frase.trim() else DateParser.limpiarTexto(base, lugar)
+        val lugar = if (ia != null) ia.lugar
+        else if (tipo == Tipo.CONSULTA) null
+        else Reglas.lugarSinIA(DateParser.limpiarTexto(base, null))
+        val texto = when {
+            tipo == Tipo.CONSULTA -> frase.trim()
+            ia != null -> DateParser.limpiarTexto(base, lugar)
+            // Sin IA, los prefijos ("tengo", "voy a tener") pueden quedar al frente recién al sacar la fecha.
+            else -> Reglas.quitarPrefijos(DateParser.limpiarTexto(base, lugar))
+        }
 
         val avisos = mutableListOf<String>()
         val f = cuando.fecha

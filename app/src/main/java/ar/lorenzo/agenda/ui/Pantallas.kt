@@ -5,8 +5,11 @@ package ar.lorenzo.agenda.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,10 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,19 +45,68 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ar.lorenzo.agenda.data.Evento
+import ar.lorenzo.agenda.diag.CASOS
 import ar.lorenzo.agenda.ia.EstadoModelo
 import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.texto.Tipo
 import java.time.LocalDate
+import java.time.LocalTime
 
-private val PADDING = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+private val MARGEN = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)
+
+private val MESES = listOf(
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+/** El evento a resaltar: el que está pasando o el próximo de hoy. */
+private fun destacadoDeHoy(eventos: List<Evento>, dia: LocalDate): Long? {
+    if (dia != LocalDate.now()) return null
+    val ahora = LocalTime.now().let { it.hour * 60 + it.minute }
+    return eventos.firstOrNull { e ->
+        val h = e.horaMin ?: return@firstOrNull false
+        (e.horaFinMin ?: (h + 60)) > ahora && e.dia == dia.toEpochDay()
+    }?.id
+}
 
 // ---------------------------------------------------------------- Hoy
+
+/** La hoja del día: el número grande, como en una agenda de papel. */
+@Composable
+private fun EncabezadoDia(vm: AgendaViewModel, dia: LocalDate, hoy: LocalDate) {
+    val c = LocalColores.current
+    val relativo = when (dia) {
+        hoy -> "Hoy"
+        hoy.plusDays(1) -> "Mañana"
+        hoy.minusDays(1) -> "Ayer"
+        else -> null
+    }
+    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text("${dia.dayOfMonth}", style = MaterialTheme.typography.displayLarge, color = c.pino)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
+            if (relativo != null) Text(relativo, style = MaterialTheme.typography.labelLarge, color = c.bronce)
+            Text(
+                Formato.nombreDia(dia.dayOfWeek).replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.headlineSmall, color = c.tinta,
+            )
+            Text("${MESES[dia.monthValue - 1]} ${dia.year}", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave)
+        }
+        Row(Modifier.padding(bottom = 6.dp)) {
+            IconButton(onClick = { vm.irA(dia.minusDays(1)) }) { Icon(Icons.Default.KeyboardArrowLeft, "Día anterior", tint = c.tinta) }
+            IconButton(onClick = { vm.irA(dia.plusDays(1)) }) { Icon(Icons.Default.KeyboardArrowRight, "Día siguiente", tint = c.tinta) }
+        }
+    }
+    if (dia != hoy) {
+        TextButton(onClick = { vm.irA(hoy) }, contentPadding = PaddingValues(0.dp)) { Text("Volver a hoy") }
+    }
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(c.regla))
+}
 
 @Composable
 fun PantallaHoy(vm: AgendaViewModel) {
@@ -66,41 +116,32 @@ fun PantallaHoy(vm: AgendaViewModel) {
     val pendientes by vm.pendientes.collectAsState()
     val recientes by vm.recientes.collectAsState()
     val hoy = LocalDate.now()
+    val esHoy = dia == hoy
     val tareas = pendientes.filter { t ->
-        if (dia == hoy) t.dia == null || t.dia <= hoy.toEpochDay() else t.dia == dia.toEpochDay()
+        if (esHoy) t.dia == null || t.dia <= hoy.toEpochDay() else t.dia == dia.toEpochDay()
     }
+    val destacado = destacadoDeHoy(eventos, dia)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PADDING) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { vm.irA(dia.minusDays(1)) }) { Icon(Icons.Default.KeyboardArrowLeft, "Día anterior") }
-                Text(
-                    Formato.diaLargo(dia, hoy),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f).clickable { vm.irA(hoy) },
-                )
-                IconButton(onClick = { vm.irA(dia.plusDays(1)) }) { Icon(Icons.Default.KeyboardArrowRight, "Día siguiente") }
-            }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = MARGEN) {
+        item { EncabezadoDia(vm, dia, hoy) }
+        items(recientes, key = { "c${it.id}" }) { cap ->
+            Box(Modifier.padding(top = 12.dp)) { TarjetaCaptura(vm, cap) }
         }
-        items(recientes, key = { "c${it.id}" }) { c ->
-            Column(Modifier.padding(vertical = 4.dp)) { TarjetaCaptura(vm, c) }
-        }
-        item { Seccion("Agenda") }
-        if (eventos.isEmpty()) item { Vacio("Nada agendado") }
+        item { Seccion("Agenda", if (eventos.isNotEmpty()) "${eventos.size}" else null) }
+        if (eventos.isEmpty()) item { Vacio("Nada agendado. Dictá algo como «turno el jueves a las 10».") }
         items(eventos, key = { "e${it.id}" }) { e ->
-            FilaEvento(e, dia) { vm.editando = Edicion(Tipo.EVENTO, e.id) }
+            FilaEvento(e, dia, destacado = e.id == destacado) { vm.editando = Edicion(Tipo.EVENTO, e.id) }
         }
-        item { Seccion("Tareas", if (dia == hoy) "pendientes, vencidas y sin fecha" else null) }
-        if (tareas.isEmpty()) item { Vacio(if (dia == hoy) "No tenés tareas pendientes" else "Nada para este día") }
+        item { Seccion("Pendientes", if (tareas.isNotEmpty()) "${tareas.size}" else null) }
+        if (tareas.isEmpty()) item { Vacio(if (esHoy) "No tenés nada pendiente." else "Nada para este día.") }
         items(tareas, key = { "t${it.id}" }) { t ->
             FilaTarea(t, onCheck = { vm.marcar(t, it) }) { vm.editando = Edicion(Tipo.TAREA, t.id) }
         }
-        item { Seccion("Notas del día") }
-        if (notas.isEmpty()) item { Vacio("Sin notas") }
+        item { Seccion("Notas") }
+        if (notas.isEmpty()) item { Vacio(if (esHoy) "Lo que anotes hoy aparece acá." else "Sin notas este día.") }
         items(notas, key = { "n${it.id}" }) { n ->
             FilaNota(n) { vm.editando = Edicion(Tipo.NOTA, n.id) }
         }
-        item { Spacer(Modifier.height(24.dp)) }
     }
 }
 
@@ -108,29 +149,35 @@ fun PantallaHoy(vm: AgendaViewModel) {
 
 @Composable
 fun PantallaTareas(vm: AgendaViewModel) {
+    val c = LocalColores.current
     val pendientes by vm.pendientes.collectAsState()
     val hechas by vm.hechas.collectAsState()
     var verHechas by remember { mutableStateOf(false) }
     val hoy = LocalDate.now().toEpochDay()
     val grupos = listOf(
         "Vencidas" to pendientes.filter { it.dia != null && it.dia < hoy },
-        "Hoy" to pendientes.filter { it.dia == hoy },
-        "Próximas" to pendientes.filter { it.dia != null && it.dia > hoy },
+        "Para hoy" to pendientes.filter { it.dia == hoy },
+        "Más adelante" to pendientes.filter { it.dia != null && it.dia > hoy },
         "Sin fecha" to pendientes.filter { it.dia == null },
     ).filter { it.second.isNotEmpty() }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PADDING) {
-        item { Text("Tareas", style = MaterialTheme.typography.titleLarge) }
-        if (grupos.isEmpty()) item { Vacio("No tenés tareas pendientes 🎉") }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = MARGEN) {
+        item {
+            Text("Tareas", style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.pino)
+            Text(
+                if (pendientes.isEmpty()) "Nada pendiente." else "${pendientes.size} pendiente${if (pendientes.size == 1) "" else "s"}",
+                style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
+            )
+        }
         grupos.forEach { (titulo, lista) ->
             item { Seccion(titulo, "${lista.size}") }
             items(lista, key = { "t${it.id}" }) { t ->
                 FilaTarea(t, onCheck = { vm.marcar(t, it) }) { vm.editando = Edicion(Tipo.TAREA, t.id) }
             }
         }
-        item {
-            TextButton(onClick = { verHechas = !verHechas }, modifier = Modifier.padding(top = 12.dp)) {
-                Text(if (verHechas) "Ocultar hechas" else "Ver hechas (${hechas.size})")
+        if (hechas.isNotEmpty()) item {
+            TextButton(onClick = { verHechas = !verHechas }, modifier = Modifier.padding(top = 20.dp), contentPadding = PaddingValues(0.dp)) {
+                Text(if (verHechas) "Ocultar las hechas" else "Ver las hechas (${hechas.size})")
             }
         }
         if (verHechas) items(hechas, key = { "h${it.id}" }) { t ->
@@ -139,22 +186,34 @@ fun PantallaTareas(vm: AgendaViewModel) {
     }
 }
 
-// ---------------------------------------------------------------- Agenda (próximos eventos)
+// ---------------------------------------------------------------- Agenda (lo que viene)
 
 @Composable
 fun PantallaAgenda(vm: AgendaViewModel) {
+    val c = LocalColores.current
     val eventos by vm.proximos.collectAsState()
     val hoy = LocalDate.now()
     val porDia = eventos.groupBy { maxOf(it.dia, hoy.toEpochDay()) }.toSortedMap()
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PADDING) {
-        item { Text("Próximos eventos", style = MaterialTheme.typography.titleLarge) }
-        if (porDia.isEmpty()) item { Vacio("No hay eventos agendados") }
-        porDia.forEach { (dia, lista) ->
-            val d = LocalDate.ofEpochDay(dia)
-            item { Seccion(Formato.diaLargo(d, hoy)) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = MARGEN) {
+        item {
+            Text("Lo que viene", style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.pino)
+        }
+        if (porDia.isEmpty()) item { Vacio("No hay eventos agendados.") }
+        porDia.forEach { (epoch, lista) ->
+            val d = LocalDate.ofEpochDay(epoch)
+            item(key = "d$epoch") {
+                Row(Modifier.padding(top = 24.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                    Text("${d.dayOfMonth}", style = MaterialTheme.typography.headlineSmall, color = c.pino, modifier = Modifier.width(44.dp))
+                    Text(
+                        Formato.diaLargo(d, hoy).replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.titleSmall, color = c.tintaSuave, modifier = Modifier.padding(bottom = 3.dp),
+                    )
+                }
+            }
+            val destacado = destacadoDeHoy(lista, d)
             items(lista, key = { "e${it.id}" }) { e ->
-                FilaEvento(e, d) { vm.editando = Edicion(Tipo.EVENTO, e.id) }
+                FilaEvento(e, d, destacado = e.id == destacado) { vm.editando = Edicion(Tipo.EVENTO, e.id) }
             }
         }
     }
@@ -163,81 +222,110 @@ fun PantallaAgenda(vm: AgendaViewModel) {
 // ---------------------------------------------------------------- Ajustes
 
 @Composable
+private fun Bloque(content: @Composable () -> Unit) {
+    val c = LocalColores.current
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.papel)
+            .border(1.dp, c.regla, MaterialTheme.shapes.medium).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
+}
+
+@Composable
+private fun Opciones(opciones: List<String>, elegida: String, onElegir: (String) -> Unit) {
+    val c = LocalColores.current
+    val forma = MaterialTheme.shapes.large
+    Row(Modifier.clip(forma).border(1.dp, c.regla, forma)) {
+        opciones.forEach { o ->
+            val sel = o == elegida
+            Box(
+                Modifier.background(if (sel) c.pinoSuave else c.papel).clickable { onElegir(o) }
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            ) { Text(o, style = MaterialTheme.typography.labelLarge, color = if (sel) c.pino else c.tintaSuave) }
+        }
+    }
+}
+
+@Composable
 fun PantallaAjustes(vm: AgendaViewModel) {
+    val c = LocalColores.current
     val ctx = LocalContext.current
     val estado by vm.motor.estado.collectAsState()
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MARGEN),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Ajustes", style = MaterialTheme.typography.titleLarge)
+        Text("Ajustes", style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.pino)
 
-        Seccion("Inteligencia artificial (local)")
+        Seccion("Inteligencia artificial")
         Text(
-            "La IA corre en el celular, sin internet. Sin modelo, la app igual funciona con reglas (un poco menos precisa).",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "Corre en el celular, sin internet. Sin modelo descargado la app igual funciona: clasifica con reglas, un poco menos precisas.",
+            style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
         )
         vm.modelos.forEach { m ->
             val elegido = vm.modeloId == m.id
             val st = if (elegido) estado else vm.motor.estadoDescarga(m)
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("${m.nombre} · ~${m.mb} MB", fontWeight = FontWeight.Medium)
-                            Text(m.nota, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (elegido) Text("En uso", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                        else TextButton(onClick = { vm.ponerModelo(m) }) { Text("Usar") }
+            Bloque {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(m.nombre, style = MaterialTheme.typography.titleMedium, color = c.tinta)
+                        Text("${m.nota}. Ocupa ${m.mb} MB.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
                     }
-                    when (st) {
-                        is EstadoModelo.NoDescargado -> Button(onClick = { vm.descargar(m) }) { Text("Descargar (conviene Wi-Fi)") }
-                        is EstadoModelo.Descargando -> {
-                            val frac = if (st.total > 0) st.hecho.toFloat() / st.total else 0f
-                            LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
-                            Text("${st.hecho / 1048576} / ${maxOf(st.total, 0) / 1048576} MB", fontSize = 13.sp)
-                        }
-                        is EstadoModelo.FalloDescarga -> {
-                            Text("Falló la descarga (${st.motivo})", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-                            OutlinedButton(onClick = { vm.descargar(m) }) { Text("Reintentar") }
-                        }
-                        is EstadoModelo.Descargado -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Descargado ✓", modifier = Modifier.weight(1f))
-                            TextButton(onClick = { vm.borrarModelo(m) }) { Text("Borrar") }
-                        }
-                        is EstadoModelo.Cargando -> Text("Cargando en memoria…")
-                        is EstadoModelo.Cargado -> Text("Cargado en memoria ✓")
+                    if (elegido) Text("En uso", style = MaterialTheme.typography.labelLarge, color = c.bronce)
+                    else TextButton(onClick = { vm.ponerModelo(m) }) { Text("Usar este") }
+                }
+                when (st) {
+                    is EstadoModelo.NoDescargado -> Button(onClick = { vm.descargar(m) }) { Text("Descargar") }
+                    is EstadoModelo.Descargando -> {
+                        val frac = if (st.total > 0) st.hecho.toFloat() / st.total else 0f
+                        LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth(), color = c.bronce, trackColor = c.regla)
+                        Text(
+                            "Descargando: ${st.hecho / 1048576} de ${maxOf(st.total, 0) / 1048576} MB",
+                            style = MaterialTheme.typography.bodySmall, color = c.tintaSuave,
+                        )
                     }
+                    is EstadoModelo.FalloDescarga -> {
+                        Text(
+                            "La descarga falló (${st.motivo}). Revisá la conexión y reintentá.",
+                            style = MaterialTheme.typography.bodySmall, color = c.alerta,
+                        )
+                        OutlinedButton(onClick = { vm.descargar(m) }) { Text("Reintentar") }
+                    }
+                    is EstadoModelo.Descargado -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Descargado", style = MaterialTheme.typography.bodyMedium, color = c.pino, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { vm.borrarModelo(m) }) { Text("Borrar", color = c.alerta) }
+                    }
+                    is EstadoModelo.Cargando -> Text("Cargando en memoria…", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave)
+                    is EstadoModelo.Cargado -> Text("Listo y cargado en memoria", style = MaterialTheme.typography.bodyMedium, color = c.pino)
                 }
             }
         }
-        Text("Hilos de CPU (2 fue lo más rápido en el Moto G72)")
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(1, 2, 4).forEach { n -> FilterChip(vm.hilos == n, { vm.ponerHilos(n) }, { Text("$n") }) }
-        }
+        Text("Núcleos que usa la IA", style = MaterialTheme.typography.titleSmall, color = c.tinta, modifier = Modifier.padding(top = 6.dp))
+        Text("Con 2 anduvo más rápido en el Moto G72.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
+        Opciones(listOf("1", "2", "4"), "${vm.hilos}") { vm.ponerHilos(it.toInt()) }
 
         Seccion("Voz")
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("es-US", "es-ES", "es-AR").forEach { l -> FilterChip(vm.idioma == l, { vm.ponerIdioma(l) }, { Text(l) }) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Idioma del dictado", style = MaterialTheme.typography.titleSmall, color = c.tinta)
+        Text("es-AR no tiene paquete sin conexión; es-US entiende bien el castellano rioplatense.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
+        Opciones(listOf("es-US", "es-ES", "es-AR"), vm.idioma) { vm.ponerIdioma(it) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Reconocimiento sin conexión")
+                Text("Dictado sin conexión", style = MaterialTheme.typography.titleSmall, color = c.tinta)
                 Text(
-                    if (vm.dictado.offlineDisponible) "Disponible en este equipo" else "No disponible en este equipo",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (vm.dictado.offlineDisponible) "Disponible en este equipo" else "Este equipo no lo tiene",
+                    style = MaterialTheme.typography.bodySmall, color = c.tintaSuave,
                 )
             }
             Switch(vm.vozOffline, { vm.ponerVozOffline(it) })
         }
-        OutlinedButton(onClick = { vm.bajarIdiomaVoz() }) { Text("Bajar idioma de voz offline") }
-        if (vm.mensajeAjustes.isNotBlank()) Text(vm.mensajeAjustes, fontSize = 13.sp)
+        OutlinedButton(onClick = { vm.bajarIdiomaVoz() }) { Text("Descargar el idioma para usar sin conexión") }
+        if (vm.mensajeAjustes.isNotBlank()) Text(vm.mensajeAjustes, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
 
         Seccion("Diagnóstico")
         Text(
-            "Prueba las ${ar.lorenzo.agenda.diag.CASOS.size} frases de referencia con el modelo actual (no guarda nada).",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "Interpreta ${CASOS.size} frases de prueba con la configuración actual. No guarda nada.",
+            style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { vm.correrDiagnostico() }, enabled = vm.diagnosticando == null) {
@@ -246,15 +334,15 @@ fun PantallaAjustes(vm: AgendaViewModel) {
             if (vm.diagnostico.isNotBlank()) OutlinedButton(onClick = {
                 ctx.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("diagnostico", vm.diagnostico))
-                Toast.makeText(ctx, "Copiado", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "Diagnóstico copiado", Toast.LENGTH_SHORT).show()
             }) { Text("Copiar") }
         }
         if (vm.diagnostico.isNotBlank()) {
-            HorizontalDivider()
-            SelectionContainer {
-                Text(vm.diagnostico, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            Bloque {
+                SelectionContainer {
+                    Text(vm.diagnostico, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp, color = c.tinta)
+                }
             }
         }
-        Spacer(Modifier.height(24.dp))
     }
 }

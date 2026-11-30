@@ -147,7 +147,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         sb.appendLine("=== Agenda · Diagnóstico ===")
         sb.appendLine("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · RAM libre ${mi.availMem / 1048576} MB")
-        sb.appendLine("Modelo: ${motor.modelo.nombre} · ${ajustes.hilos} hilos · IA disponible: ${motor.disponible}")
+        sb.appendLine("Modelo: ${motor.modelo.nombre}, ${ajustes.hilos} hilos, estado: ${motor.estadoDescarga(motor.modelo)}")
+        sb.appendLine("Archivo: ${motor.archivo().absolutePath} (${motor.archivo().length() / 1048576} MB)")
         var ok = IntArray(4)
         val tiempos = mutableListOf<Long>()
         CASOS.forEachIndexed { i, c ->

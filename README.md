@@ -1,16 +1,17 @@
-# Agenda local · App de prueba
+# Agenda
 
-App Android (Kotlin + Compose) para medir en el celular, antes de construir la agenda:
+App Android personal de notas diarias, tareas y eventos, por voz o texto, con IA local.
 
-1. **Voz:** reconocimiento de voz de Android en el dispositivo (offline) vs. estándar.
-2. **IA local:** llama.cpp en CPU con modelos GGUF chicos, que convierten una frase en JSON
-   (`tipo`, `texto`, `fecha`, `hora`) usando una gramática GBNF.
-3. **Reporte:** botón para copiar todas las métricas.
+- **Captura:** dictado (reconocimiento de voz offline de Android) o texto, desde la app o el widget.
+- **Interpretación:** Qwen3.5 2B corriendo en el celular con llama.cpp decide tipo, texto y lugar
+  (`tipo|texto|lugar`, restringido con GBNF); fecha, hora y rangos los resuelve `DateParser` con reglas.
+  Sin modelo descargado, clasifica con reglas.
+- **Datos:** Room (notas, tareas, eventos y capturas), todo en el teléfono.
+- **Procesamiento:** en un servicio en primer plano, para que Android no frene a la IA.
 
 ## Instalar
 
-Cada push a `main` compila el APK en GitHub Actions y lo publica en la release **prueba**.
-Desde el celular: Releases → `prueba` → `agenda-prueba.apk`.
+Cada push a `main` compila el APK en GitHub Actions y lo publica en la release **agenda**.
 
 ## Compilar en tu PC
 
@@ -19,5 +20,5 @@ scripts/fetch-llama.sh     # clona llama.cpp (versión fija)
 ./gradlew assembleRelease  # o abrir la carpeta en Android Studio
 ```
 
-`spike.keystore` es una llave de firma solo para esta app de prueba (permite actualizar
-sin desinstalar y sin perder los modelos descargados). No usarla para la app final.
+La app de prueba de rendimiento quedó en la rama `spike`.
+`agenda.keystore` es la llave de firma de esta app personal.

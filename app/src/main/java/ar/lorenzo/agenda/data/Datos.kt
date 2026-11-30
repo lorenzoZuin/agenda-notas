@@ -1,0 +1,172 @@
+package ar.lorenzo.agenda.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Delete
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+
+// Las fechas se guardan como "epoch day" (días desde 1970-01-01) y las horas como minutos desde medianoche.
+
+@Entity(tableName = "notas", indices = [Index("dia")])
+data class Nota(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dia: Long,
+    val texto: String,
+    val lugar: String? = null,
+    val creadaEn: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "tareas", indices = [Index("hecha")])
+data class Tarea(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val texto: String,
+    val lugar: String? = null,
+    /** Fecha límite opcional. */
+    val dia: Long? = null,
+    val hecha: Boolean = false,
+    val creadaEn: Long = System.currentTimeMillis(),
+    val hechaEn: Long? = null,
+)
+
+@Entity(tableName = "eventos", indices = [Index("dia")])
+data class Evento(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val titulo: String,
+    val lugar: String? = null,
+    val dia: Long,
+    val horaMin: Int? = null,
+    /** Si el fin trae solo hora, es el mismo día que el inicio. */
+    val diaFin: Long? = null,
+    val horaFinMin: Int? = null,
+    val creadaEn: Long = System.currentTimeMillis(),
+)
+
+// Fechas como LocalDate (fuera de las entidades para que Room no intente guardarlas).
+val Nota.fecha: LocalDate get() = LocalDate.ofEpochDay(dia)
+val Tarea.fecha: LocalDate? get() = dia?.let { LocalDate.ofEpochDay(it) }
+val Evento.fecha: LocalDate get() = LocalDate.ofEpochDay(dia)
+val Evento.fechaFin: LocalDate? get() = diaFin?.let { LocalDate.ofEpochDay(it) }
+
+/** Lo que dictaste o escribiste, tal cual, y cómo terminó procesado. */
+@Entity(tableName = "capturas", indices = [Index("estado")])
+data class Captura(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val texto: String,
+    val estado: String = PENDIENTE,
+    val creadaEn: Long = System.currentTimeMillis(),
+    /** Fecha de referencia ("mañana" se resuelve respecto de este día). */
+    val diaBase: Long = LocalDate.now().toEpochDay(),
+    val tipo: String? = null,
+    val refId: Long? = null,
+    val conIA: Boolean = false,
+    val aviso: String? = null,
+    val ms: Long? = null,
+    val vista: Boolean = false,
+) {
+    companion object {
+        const val PENDIENTE = "pendiente"
+        const val PROCESANDO = "procesando"
+        const val LISTA = "lista"
+        const val ERROR = "error"
+    }
+}
+
+@Dao
+interface NotaDao {
+    @Query("SELECT * FROM notas WHERE dia = :dia ORDER BY creadaEn")
+    fun delDia(dia: Long): Flow<List<Nota>>
+
+    @Query("SELECT * FROM notas WHERE dia BETWEEN :desde AND :hasta ORDER BY dia, creadaEn")
+    suspend fun enRango(desde: Long, hasta: Long): List<Nota>
+
+    @Query("SELECT * FROM notas WHERE id = :id")
+    suspend fun get(id: Long): Nota?
+
+    @Insert suspend fun insert(n: Nota): Long
+    @Update suspend fun update(n: Nota)
+    @Delete suspend fun delete(n: Nota)
+}
+
+@Dao
+interface TareaDao {
+    @Query("SELECT * FROM tareas WHERE hecha = 0 ORDER BY dia IS NULL, dia, creadaEn")
+    fun pendientes(): Flow<List<Tarea>>
+
+    @Query("SELECT * FROM tareas WHERE hecha = 1 ORDER BY hechaEn DESC LIMIT 50")
+    fun hechas(): Flow<List<Tarea>>
+
+    @Query("SELECT * FROM tareas WHERE hecha = 0 ORDER BY dia IS NULL, dia, creadaEn")
+    suspend fun pendientesLista(): List<Tarea>
+
+    @Query("SELECT * FROM tareas WHERE id = :id")
+    suspend fun get(id: Long): Tarea?
+
+    @Insert suspend fun insert(t: Tarea): Long
+    @Update suspend fun update(t: Tarea)
+    @Delete suspend fun delete(t: Tarea)
+}
+
+@Dao
+interface EventoDao {
+    /** Eventos que ocupan ese día (incluye los de varios días). */
+    @Query("SELECT * FROM eventos WHERE dia <= :dia AND COALESCE(diaFin, dia) >= :dia ORDER BY horaMin IS NULL, horaMin, creadaEn")
+    fun delDia(dia: Long): Flow<List<Evento>>
+
+    @Query("SELECT * FROM eventos WHERE dia <= :hasta AND COALESCE(diaFin, dia) >= :desde ORDER BY dia, horaMin IS NULL, horaMin")
+    suspend fun enRango(desde: Long, hasta: Long): List<Evento>
+
+    @Query("SELECT * FROM eventos WHERE COALESCE(diaFin, dia) >= :desde ORDER BY dia, horaMin IS NULL, horaMin LIMIT 200")
+    fun proximos(desde: Long): Flow<List<Evento>>
+
+    @Query("SELECT * FROM eventos WHERE id = :id")
+    suspend fun get(id: Long): Evento?
+
+    @Insert suspend fun insert(e: Evento): Long
+    @Update suspend fun update(e: Evento)
+    @Delete suspend fun delete(e: Evento)
+}
+
+@Dao
+interface CapturaDao {
+    @Query("SELECT * FROM capturas WHERE estado IN ('pendiente', 'procesando') ORDER BY creadaEn")
+    suspend fun porProcesar(): List<Captura>
+
+    /** Tarjetas de resultado a mostrar: las últimas, mientras no se descarten. */
+    @Query("SELECT * FROM capturas WHERE vista = 0 AND creadaEn > :desde ORDER BY creadaEn DESC LIMIT 5")
+    fun recientes(desde: Long): Flow<List<Captura>>
+
+    @Query("SELECT * FROM capturas WHERE id = :id")
+    suspend fun get(id: Long): Captura?
+
+    @Query("UPDATE capturas SET vista = 1 WHERE id = :id")
+    suspend fun descartar(id: Long)
+
+    @Query("UPDATE capturas SET estado = 'pendiente' WHERE estado = 'procesando'")
+    suspend fun reiniciarColgadas()
+
+    @Insert suspend fun insert(c: Captura): Long
+    @Update suspend fun update(c: Captura)
+}
+
+@Database(entities = [Nota::class, Tarea::class, Evento::class, Captura::class], version = 1, exportSchema = true)
+abstract class AgendaDb : RoomDatabase() {
+    abstract fun notas(): NotaDao
+    abstract fun tareas(): TareaDao
+    abstract fun eventos(): EventoDao
+    abstract fun capturas(): CapturaDao
+
+    companion object {
+        fun crear(context: Context): AgendaDb =
+            Room.databaseBuilder(context, AgendaDb::class.java, "agenda.db").build()
+    }
+}

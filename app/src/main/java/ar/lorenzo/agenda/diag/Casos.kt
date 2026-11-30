@@ -1,4 +1,4 @@
-package ar.lorenzo.agenda.spike
+package ar.lorenzo.agenda.diag
 
 /**
  * Frases de prueba. [tipo] y [lugar] los decide la IA; fecha y hora (inicio/fin), el DateParser.

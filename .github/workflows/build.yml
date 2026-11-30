@@ -1,4 +1,4 @@
-name: Compilar APK
+name: Compilar Agenda
 
 on:
   push:
@@ -33,19 +33,19 @@ jobs:
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Renombrar APK
-        run: cp app/build/outputs/apk/release/app-release.apk agenda-prueba.apk
+        run: cp app/build/outputs/apk/release/app-release.apk agenda.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: agenda-prueba-apk
-          path: agenda-prueba.apk
+          name: agenda-apk
+          path: agenda.apk
 
-      - name: Publicar en la release "prueba"
+      - name: Publicar en la release "agenda"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete prueba --yes --cleanup-tag || true
-          gh release create prueba agenda-prueba.apk \
-            --title "App de prueba (build ${{ github.run_number }})" \
-            --notes "Compilado desde ${{ github.sha }}. Instalá agenda-prueba.apk en el celular." \
-            --prerelease
+          gh release delete agenda --yes --cleanup-tag || true
+          gh release create agenda agenda.apk \
+            --title "Agenda (build ${{ github.run_number }})" \
+            --notes "Compilado desde ${{ github.sha }}. Instalá agenda.apk en el celular." \
+            --latest

@@ -176,13 +176,13 @@ void quiet_log(ggml_log_level level, const char * text, void *) {
 extern "C" {
 
 JNIEXPORT void JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeInit(JNIEnv *, jobject) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeInit(JNIEnv *, jobject) {
     llama_log_set(quiet_log, nullptr);
     llama_backend_init();
 }
 
 JNIEXPORT jlong JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeLoad(JNIEnv * env, jobject, jstring jpath, jint n_threads, jint n_ctx) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeLoad(JNIEnv * env, jobject, jstring jpath, jint n_threads, jint n_ctx) {
     std::string path = jstr(env, jpath);
     auto mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
@@ -208,7 +208,7 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeLoad(JNIEnv * env, jobject, jstri
 }
 
 JNIEXPORT jstring JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeModelInfo(JNIEnv * env, jobject, jlong handle) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeModelInfo(JNIEnv * env, jobject, jlong handle) {
     auto * e = (Engine *) handle;
     char desc[256] = {0};
     llama_model_desc(e->model, desc, sizeof(desc));
@@ -220,13 +220,13 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeModelInfo(JNIEnv * env, jobject, 
 }
 
 JNIEXPORT void JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeSetThreads(JNIEnv *, jobject, jlong handle, jint n_threads) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeSetThreads(JNIEnv *, jobject, jlong handle, jint n_threads) {
     auto * e = (Engine *) handle;
     llama_set_n_threads(e->ctx, n_threads, n_threads);
 }
 
 JNIEXPORT void JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeClearCache(JNIEnv *, jobject, jlong handle) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeClearCache(JNIEnv *, jobject, jlong handle) {
     auto * e = (Engine *) handle;
     llama_memory_clear(llama_get_memory(e->ctx), true);
     e->prefix_tokens.clear();
@@ -235,7 +235,7 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeClearCache(JNIEnv *, jobject, jlo
 
 // Ejecuta system + user y devuelve un JSON con la salida y las métricas.
 JNIEXPORT jstring JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeRun(JNIEnv * env, jobject, jlong handle, jstring jsystem,
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeRun(JNIEnv * env, jobject, jlong handle, jstring jsystem,
                                                     jstring juser, jstring jgrammar, jint max_tokens) {
     auto * e = (Engine *) handle;
     const auto t_start = Clock::now();
@@ -327,7 +327,7 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeRun(JNIEnv * env, jobject, jlong 
 
 // Guarda en disco el checkpoint del prefijo: [magic][n_tokens][tokens][n_bytes][estado].
 JNIEXPORT jboolean JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeSavePrefix(JNIEnv * env, jobject, jlong handle, jstring jpath) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeSavePrefix(JNIEnv * env, jobject, jlong handle, jstring jpath) {
     auto * e = (Engine *) handle;
     if (e->prefix_tokens.empty() || e->prefix_state.empty()) return JNI_FALSE;
     FILE * f = fopen(jstr(env, jpath).c_str(), "wb");
@@ -343,7 +343,7 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeSavePrefix(JNIEnv * env, jobject,
 
 // Carga el checkpoint. Si no corresponde al prompt actual o al modelo, nativeRun lo detecta y reprocesa.
 JNIEXPORT jboolean JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeLoadPrefix(JNIEnv * env, jobject, jlong handle, jstring jpath) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeLoadPrefix(JNIEnv * env, jobject, jlong handle, jstring jpath) {
     auto * e = (Engine *) handle;
     FILE * f = fopen(jstr(env, jpath).c_str(), "rb");
     if (!f) return JNI_FALSE;
@@ -370,7 +370,7 @@ Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeLoadPrefix(JNIEnv * env, jobject,
 }
 
 JNIEXPORT void JNICALL
-Java_ar_lorenzo_agenda_spike_LlamaBridge_nativeFree(JNIEnv *, jobject, jlong handle) {
+Java_ar_lorenzo_agenda_ia_LlamaBridge_nativeFree(JNIEnv *, jobject, jlong handle) {
     auto * e = (Engine *) handle;
     if (!e) return;
     llama_free(e->ctx);

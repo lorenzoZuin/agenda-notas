@@ -1,0 +1,177 @@
+package ar.lorenzo.agenda.ui
+
+import android.app.ActivityManager
+import android.app.Application
+import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import ar.lorenzo.agenda.AgendaApp
+import ar.lorenzo.agenda.data.Campos
+import ar.lorenzo.agenda.data.Captura
+import ar.lorenzo.agenda.data.RespuestaConsulta
+import ar.lorenzo.agenda.data.Tarea
+import ar.lorenzo.agenda.diag.CASOS
+import ar.lorenzo.agenda.ia.MODELOS
+import ar.lorenzo.agenda.ia.Modelo
+import ar.lorenzo.agenda.proc.ProcesadorService
+import ar.lorenzo.agenda.texto.Consultas
+import ar.lorenzo.agenda.texto.DateParser
+import ar.lorenzo.agenda.texto.Tipo
+import ar.lorenzo.agenda.voz.Dictado
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.util.Locale
+
+/** Ítem abierto en el editor. */
+data class Edicion(val tipo: Tipo, val id: Long)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AgendaViewModel(application: Application) : AndroidViewModel(application) {
+    private val a = application as AgendaApp
+    val repo = a.repo
+    val motor = a.motor
+    val ajustes = a.ajustes
+    val dictado = Dictado(application)
+
+    private val compartir = SharingStarted.WhileSubscribed(5_000)
+
+    private val _dia = MutableStateFlow(LocalDate.now())
+    val dia: StateFlow<LocalDate> = _dia
+
+    val eventosDia = _dia.flatMapLatest { repo.eventos.delDia(it.toEpochDay()) }.stateIn(viewModelScope, compartir, emptyList())
+    val notasDia = _dia.flatMapLatest { repo.notas.delDia(it.toEpochDay()) }.stateIn(viewModelScope, compartir, emptyList())
+    val pendientes = repo.tareas.pendientes().stateIn(viewModelScope, compartir, emptyList())
+    val hechas = repo.tareas.hechas().stateIn(viewModelScope, compartir, emptyList())
+    val proximos = repo.eventos.proximos(LocalDate.now().toEpochDay()).stateIn(viewModelScope, compartir, emptyList())
+    val recientes = repo.capturas.recientes(System.currentTimeMillis() - 12 * 3_600_000L)
+        .stateIn(viewModelScope, compartir, emptyList())
+
+    var texto by mutableStateOf("")
+    var editando by mutableStateOf<Edicion?>(null)
+    var pedirFoco by mutableStateOf(0)
+    /** Acción pedida desde el widget, que se ejecuta cuando la UI está lista. */
+    var accionPendiente by mutableStateOf<String?>(null)
+
+    // Ajustes (espejados para que la UI se recomponga)
+    var hilos by mutableStateOf(ajustes.hilos)
+        private set
+    var idioma by mutableStateOf(ajustes.idiomaVoz)
+        private set
+    var vozOffline by mutableStateOf(ajustes.vozOffline)
+        private set
+    var modeloId by mutableStateOf(ajustes.modeloId)
+        private set
+    var mensajeAjustes by mutableStateOf("")
+
+    var diagnostico by mutableStateOf("")
+    var diagnosticando by mutableStateOf<String?>(null)
+
+    fun irA(d: LocalDate) { _dia.value = d }
+
+    // ---------- Captura ----------
+    fun enviarTexto() {
+        val t = texto.trim()
+        if (t.isEmpty()) return
+        texto = ""
+        capturar(t)
+    }
+
+    fun capturar(t: String) = viewModelScope.launch {
+        repo.capturar(t)
+        ProcesadorService.iniciar(getApplication())
+    }
+
+    fun dictar() {
+        motor.precargar()
+        dictado.empezar(ajustes.idiomaVoz, ajustes.vozOffline) { capturar(it) }
+    }
+
+    fun reanudarPendientes() = viewModelScope.launch {
+        repo.capturas.reiniciarColgadas()
+        if (repo.capturas.porProcesar().isNotEmpty()) ProcesadorService.iniciar(getApplication())
+    }
+
+    fun descartar(c: Captura) = viewModelScope.launch { repo.capturas.descartar(c.id) }
+    fun deshacer(c: Captura) = viewModelScope.launch { repo.deshacer(c) }
+    fun convertir(c: Captura, t: Tipo) = viewModelScope.launch { repo.convertir(c, t) }
+    fun reintentar(c: Captura) = viewModelScope.launch {
+        repo.capturas.update(c.copy(estado = Captura.PENDIENTE, aviso = null))
+        ProcesadorService.iniciar(getApplication())
+    }
+
+    suspend fun campos(tipo: Tipo?, id: Long?): Campos? = repo.campos(tipo, id)
+
+    suspend fun responder(c: Captura): Pair<String, RespuestaConsulta> {
+        val hoy = LocalDate.ofEpochDay(c.diaBase)
+        val q = Consultas.resolver(c.texto, DateParser.parse(c.texto, hoy), hoy)
+        return q.titulo to repo.consultar(q)
+    }
+
+    // ---------- Ítems ----------
+    fun marcar(t: Tarea, hecha: Boolean) = viewModelScope.launch { repo.marcar(t, hecha) }
+
+    fun guardarEdicion(e: Edicion, nuevo: Tipo, c: Campos) = viewModelScope.launch {
+        repo.guardarEdicion(e.tipo, e.id, nuevo, c, LocalDate.now())
+        editando = null
+    }
+
+    fun borrar(e: Edicion) = viewModelScope.launch {
+        repo.borrar(e.tipo, e.id)
+        editando = null
+    }
+
+    // ---------- Ajustes ----------
+    fun ponerHilos(n: Int) { ajustes.hilos = n; hilos = n }
+    fun ponerIdioma(l: String) { ajustes.idiomaVoz = l; idioma = l }
+    fun ponerVozOffline(b: Boolean) { ajustes.vozOffline = b; vozOffline = b }
+    fun ponerModelo(m: Modelo) { ajustes.modeloId = m.id; modeloId = m.id; motor.refrescar() }
+    fun descargar(m: Modelo) = motor.descargar(m)
+    fun borrarModelo(m: Modelo) = motor.borrar(m)
+    fun bajarIdiomaVoz() { mensajeAjustes = dictado.bajarIdioma(ajustes.idiomaVoz) }
+    val modelos = MODELOS
+
+    // ---------- Diagnóstico ----------
+    fun correrDiagnostico() = viewModelScope.launch {
+        val hoy = LocalDate.now()
+        val sb = StringBuilder()
+        val am = getApplication<Application>().getSystemService(ActivityManager::class.java)
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        sb.appendLine("=== Agenda · Diagnóstico ===")
+        sb.appendLine("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · RAM libre ${mi.availMem / 1048576} MB")
+        sb.appendLine("Modelo: ${motor.modelo.nombre} · ${ajustes.hilos} hilos · IA disponible: ${motor.disponible}")
+        var ok = IntArray(4)
+        val tiempos = mutableListOf<Long>()
+        CASOS.forEachIndexed { i, c ->
+            diagnosticando = "Frase ${i + 1}/${CASOS.size}…"
+            val r = a.procesador.interpretar(c.texto, hoy)
+            tiempos += r.ms
+            val t = r.tipo.clave == c.tipo
+            val f = r.cuando.clave == c.clave && r.cuando.claveFin == c.claveFin
+            val h = r.cuando.hora == c.hora && r.cuando.horaFin == c.horaFin
+            val l = if (c.lugar == null) r.lugar == null else r.lugar?.let { DateParser.normalizar(it).contains(c.lugar) } == true
+            listOf(t, f, h, l).forEachIndexed { k, b -> if (b) ok[k]++ }
+            sb.appendLine(
+                String.format(
+                    Locale.US, "%d) %s%s%s%s %d ms · %s|%s|%s", i + 1, if (t) "T" else "t", if (f) "F" else "f",
+                    if (h) "H" else "h", if (l) "L" else "l", r.ms, r.tipo.clave, r.texto, r.lugar ?: "-",
+                )
+            )
+        }
+        val ord = tiempos.sorted()
+        sb.appendLine(
+            "Aciertos: tipo ${ok[0]}/${CASOS.size}, fecha ${ok[1]}/${CASOS.size}, hora ${ok[2]}/${CASOS.size}, " +
+                "lugar ${ok[3]}/${CASOS.size} · mediana ${ord[ord.size / 2]} ms · máx ${ord.last()} ms"
+        )
+        diagnostico = sb.toString()
+        diagnosticando = null
+    }
+}

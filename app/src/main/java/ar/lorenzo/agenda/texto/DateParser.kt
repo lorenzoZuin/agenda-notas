@@ -1,4 +1,4 @@
-package ar.lorenzo.agenda.spike
+package ar.lorenzo.agenda.texto
 
 import java.text.Normalizer
 import java.time.DayOfWeek
@@ -19,7 +19,18 @@ data class Cuando(
     val claveFin: String? = null,
     val fechaFin: LocalDate? = null,
     val horaFin: String? = null,
-)
+    /** Día de la semana mencionado junto a una fecha explícita ("jueves 8 de diciembre"). */
+    val diaDicho: DayOfWeek? = null,
+) {
+    /** true si el día de la semana dicho no coincide con la fecha (ej. el 8/12/2026 es martes, no jueves). */
+    val conflicto: Boolean get() = diaDicho != null && fecha != null && fecha.dayOfWeek != diaDicho
+
+    /** Minutos desde medianoche, o null. */
+    val horaMin: Int? get() = hora?.let { aMin(it) }
+    val horaFinMin: Int? get() = horaFin?.let { aMin(it) }
+
+    private fun aMin(h: String) = h.substring(0, 2).toInt() * 60 + h.substring(3, 5).toInt()
+}
 
 /** Extrae fecha y hora (inicio y fin) de frases en español con reglas deterministas, sin IA. */
 object DateParser {
@@ -83,6 +94,8 @@ object DateParser {
         var fecha: LocalDate? = null
         var claveFin: String? = null
         var fechaFin: LocalDate? = null
+        var inicioTxt: String? = null
+        var finTxt: String? = null
 
         val rangoDm = Regex("\\b(?:del|desde el) (\\d{1,2}) (?:al|hasta el) (\\d{1,2}) de $MES\\b").find(t)
         val rangoDias = Regex("\\b(?:del|desde el) $DIA (?:al|hasta el) $DIA\\b").find(t)
@@ -103,8 +116,10 @@ object DateParser {
                 claveFin = "dow:$d2"; fechaFin = ini.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(d2)))
             }
             hastaFecha != null && fecha(" " + t.substring(hastaFecha.range.last + 1), hoy) != null -> {
-                fecha(t.substring(0, hastaFecha.range.first) + " ", hoy)?.let { (c, f) -> clave = c; fecha = f }
-                fecha(" " + t.substring(hastaFecha.range.last + 1), hoy)?.let { (c, f) -> claveFin = c; fechaFin = f }
+                inicioTxt = t.substring(0, hastaFecha.range.first) + " "
+                finTxt = " " + t.substring(hastaFecha.range.last + 1)
+                fecha(inicioTxt, hoy)?.let { (c, f) -> clave = c; fecha = f }
+                fecha(finTxt, hoy)?.let { (c, f) -> claveFin = c; fechaFin = f }
             }
             else -> fecha(t, hoy)?.let { (c, f) -> clave = c; fecha = f }
         }
@@ -114,7 +129,11 @@ object DateParser {
         var horaFin: Int? = null
         var finDiaSiguiente = false
         val rango = RANGO_HORAS.firstNotNullOfOrNull { it.find(t) }
-        if (rango != null) {
+        if (finTxt != null && inicioTxt != null) {
+            // "desde el lunes a las 9 hasta el viernes a las 18": cada fecha con su hora.
+            hora = horaSimple(inicioTxt)
+            horaFin = horaSimple(finTxt)
+        } else if (rango != null) {
             val g = rango.groupValues
             // g: 1 número, 2 fracción, 3 franja, 4 número, 5 fracción, 6 franja
             val fr1 = g[3].ifEmpty { g[6] }
@@ -155,7 +174,11 @@ object DateParser {
                 fechaFin = fecha
             }
         }
-        return Cuando(clave, fecha, hora?.let(::fmt), claveFin, fechaFin, horaFin?.let(::fmt))
+        // Día de la semana dicho junto a una fecha explícita, para avisar si no coinciden.
+        val diaDicho = if (clave?.startsWith("dm:") == true || clave?.startsWith("d:") == true) {
+            Regex("\\b$DIA\\b").find(t)?.let { DayOfWeek.of(DIAS.getValue(it.groupValues[1])) }
+        } else null
+        return Cuando(clave, fecha, hora?.let(::fmt), claveFin, fechaFin, horaFin?.let(::fmt), diaDicho)
     }
 
     /** (hora, minutos, traíaMinutosExplícitos) */

@@ -1,4 +1,4 @@
-package ar.lorenzo.agenda.spike
+package ar.lorenzo.agenda.ia
 
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher

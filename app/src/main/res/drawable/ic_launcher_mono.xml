@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo "hoja que escucha": hoja de calendario negra con un micrófono coral. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Reducido al 82 % para que entre en la zona segura de cualquier máscara (círculo incluido). -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.82" android:scaleY="0.82">
+        <path android:fillColor="#FF000000" android:pathData="M38,25.5a3.5,3.5 0,0 1,7 0v7a3.5,3.5 0,0 1,-7 0zM63,25.5a3.5,3.5 0,0 1,7 0v7a3.5,3.5 0,0 1,-7 0z"/>
+        <path android:strokeColor="#FF000000" android:strokeWidth="5" android:pathData="M36,32.5h36a9.5,9.5 0,0 1,9.5 9.5v32a9.5,9.5 0,0 1,-9.5 9.5h-36a9.5,9.5 0,0 1,-9.5 -9.5v-32a9.5,9.5 0,0 1,9.5 -9.5z"/>
+        <path android:fillColor="#FF000000" android:pathData="M48,48a6,6 0,0 1,12 0v10a6,6 0,0 1,-12 0z"/>
+        <path android:strokeColor="#FF000000" android:strokeWidth="3.5" android:strokeLineCap="round" android:pathData="M42,58a12,12 0,0 0,24 0M54,70V76"/>
+    </group>
+</vector>

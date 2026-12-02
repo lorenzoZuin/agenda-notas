@@ -73,6 +73,9 @@ Dos temas, que se eligen en Ajustes > Apariencia (Claro, Oscuro o Según el tel�
 - **Noche** (oscuro), Sora: fondo `#0E0F13`, bloques `#1A1C23`, tinta `#EDEEF3`, fecha en violeta
   `#7C5CFF`, acento lavanda `#B3A6FF`, pendientes en verde `#1F3B33` y notas en bordó `#3F2436`.
 
+**Logo** "hoja que escucha": hoja de calendario negra `#1B1B1B` con un micrófono coral, sobre fondo coral
+`#F2643F` (`ic_launcher_fg`, con versión de un color para íconos temáticos y notificaciones).
+
 Los colores van por rol en `Colores` (`fondo`, `bloque`, `acento`, `destacado`, `bloqueTareas`, …), nunca
 fijos en las pantallas. Hoy (`ui/Hoy.kt`): arriba el bloque de la fecha con el número grande, al lado
 "Ahora sigue" y la franja del día (8 a 22, con los eventos como bloques y una marca de la hora actual);

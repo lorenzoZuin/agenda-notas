@@ -2,4 +2,6 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/icono_fondo" />
     <foreground android:drawable="@drawable/ic_launcher_fg" />
+    <!-- Íconos temáticos de Android 13 -->
+    <monochrome android:drawable="@drawable/ic_launcher_mono" />
 </adaptive-icon>

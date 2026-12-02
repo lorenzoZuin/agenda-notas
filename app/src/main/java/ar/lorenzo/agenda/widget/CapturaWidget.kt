@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -17,6 +19,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -72,13 +75,27 @@ class CapturaWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(ImageProvider(icono), contentDescription = null, modifier = GlanceModifier.size(20.dp))
+            Image(ImageProvider(iconoBitmap(context, icono)), contentDescription = null, modifier = GlanceModifier.size(20.dp))
             Spacer(GlanceModifier.width(8.dp))
             Text(
                 texto,
                 style = TextStyle(color = ColorProvider(Color(0xFF1B1B1B)), fontSize = 15.sp, fontWeight = FontWeight.Bold),
             )
         }
+    }
+
+    /**
+     * El ícono va como imagen dentro del widget y no como ID de recurso: al actualizar el APK los
+     * IDs se corren y el launcher, con el dibujo viejo guardado, dejaba los botones sin ícono.
+     */
+    private fun iconoBitmap(context: Context, icono: Int) =
+        ContextCompat.getDrawable(context, icono)!!.let { d ->
+            val px = (20 * context.resources.displayMetrics.density).toInt()
+            d.toBitmap(px, px)
+        }
+
+    companion object {
+        suspend fun actualizar(context: Context) = CapturaWidget().updateAll(context)
     }
 }
 

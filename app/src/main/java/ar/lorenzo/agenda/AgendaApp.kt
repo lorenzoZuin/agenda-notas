@@ -10,6 +10,7 @@ import ar.lorenzo.agenda.data.Repositorio
 import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.proc.Procesador
 import ar.lorenzo.agenda.proc.Resumenes
+import ar.lorenzo.agenda.widget.CapturaWidget
 import ar.lorenzo.agenda.widget.PendientesWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** Preferencias simples de la app. */
@@ -104,6 +106,8 @@ class AgendaApp : Application() {
     /** Redibuja el widget de pendientes cada vez que cambian las tareas o los eventos de hoy. */
     @OptIn(FlowPreview::class)
     private fun actualizarWidgetsAlCambiar() {
+        // El widget de captura no depende de los datos, pero se redibuja al arrancar por si cambió el APK.
+        ambito.launch { runCatching { CapturaWidget.actualizar(this@AgendaApp) } }
         val hoy = LocalDate.now().toEpochDay()
         combine(repo.tareas.pendientes(), repo.eventos.enRangoFlow(hoy, hoy)) { _, _ -> }
             .debounce(400)

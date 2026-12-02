@@ -4,6 +4,7 @@ package ar.lorenzo.agenda.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import ar.lorenzo.agenda.data.Evento
 import ar.lorenzo.agenda.diag.CASOS
 import ar.lorenzo.agenda.ia.EstadoModelo
+import ar.lorenzo.agenda.proc.Resumenes
 import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.texto.Tipo
 import java.time.LocalDate
@@ -305,6 +307,17 @@ fun PantallaAjustes(vm: AgendaViewModel) {
         Text("Con 2 anduvo más rápido en el Moto G72.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
         Opciones(listOf("1", "2", "4"), "${vm.hilos}") { vm.ponerHilos(it.toInt()) }
 
+        Seccion("Resumen diario")
+        Text(
+            "Una notificación con lo que tenés agendado y pendiente.",
+            style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
+        )
+        FilaResumen(
+            vm, Resumenes.MANANA, "A la mañana", "Lo que tenés hoy, con las tareas vencidas",
+            vm.resumenManana, vm.horaManana,
+        )
+        FilaResumen(vm, Resumenes.NOCHE, "A la noche", "Lo que tenés mañana", vm.resumenNoche, vm.horaNoche)
+
         Seccion("Voz")
         Text("Idioma del dictado", style = MaterialTheme.typography.titleSmall, color = c.tinta)
         Text("es-AR no tiene paquete sin conexión; es-US entiende bien el castellano rioplatense.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
@@ -343,6 +356,33 @@ fun PantallaAjustes(vm: AgendaViewModel) {
                     Text(vm.diagnostico, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp, color = c.tinta)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FilaResumen(vm: AgendaViewModel, tipo: String, titulo: String, detalle: String, activo: Boolean, hora: Int) {
+    val c = LocalColores.current
+    val ctx = LocalContext.current
+    Bloque {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium, color = c.tinta)
+                Text(detalle, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
+            }
+            Switch(activo, { vm.ponerResumen(tipo, it) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                Formato.hora(hora) ?: "",
+                style = EstiloHora.copy(fontSize = 22.sp),
+                color = if (activo) c.pino else c.tintaSuave,
+                modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
+                    TimePickerDialog(ctx, { _, h, m -> vm.ponerHoraResumen(tipo, h * 60 + m) }, hora / 60, hora % 60, true).show()
+                }.padding(vertical = 4.dp, horizontal = 2.dp),
+            )
+            Text("Tocá la hora para cambiarla", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            TextButton(onClick = { vm.probarResumen(tipo) }) { Text("Probar") }
         }
     }
 }

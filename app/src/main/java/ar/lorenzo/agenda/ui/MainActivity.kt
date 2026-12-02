@@ -53,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import ar.lorenzo.agenda.proc.Resumenes
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val vm: AgendaViewModel by viewModels()
@@ -81,6 +83,13 @@ class MainActivity : ComponentActivity() {
 
     /** Acciones del widget: "dictar" o "escribir". */
     private fun manejar(intent: Intent?) {
+        // Notificación de resumen: abrir el día que resume.
+        val dia = intent?.getLongExtra(Resumenes.EXTRA_DIA, Long.MIN_VALUE) ?: Long.MIN_VALUE
+        if (dia != Long.MIN_VALUE) {
+            vm.irA(LocalDate.ofEpochDay(dia))
+            vm.accionPendiente = ACCION_VER_DIA
+            return
+        }
         when (intent?.getStringExtra(EXTRA_ACCION) ?: intent?.data?.host) {
             ACCION_DICTAR -> vm.accionPendiente = ACCION_DICTAR
             ACCION_ESCRIBIR -> vm.pedirFoco++
@@ -91,6 +100,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ACCION = "accion"
         const val ACCION_DICTAR = "dictar"
         const val ACCION_ESCRIBIR = "escribir"
+        const val ACCION_VER_DIA = "ver_dia"
     }
 }
 
@@ -127,10 +137,16 @@ private fun App(vm: AgendaViewModel) {
     }
     // Widget → "Dictar": arranca a escuchar apenas se abre la app.
     LaunchedEffect(vm.accionPendiente) {
-        if (vm.accionPendiente == MainActivity.ACCION_DICTAR) {
-            vm.accionPendiente = null
-            pestania = 0
-            conMicrofono { vm.dictar() }
+        when (vm.accionPendiente) {
+            MainActivity.ACCION_DICTAR -> {
+                vm.accionPendiente = null
+                pestania = 0
+                conMicrofono { vm.dictar() }
+            }
+            MainActivity.ACCION_VER_DIA -> {
+                vm.accionPendiente = null
+                pestania = 0
+            }
         }
     }
     LaunchedEffect(vm.pedirFoco) { if (vm.pedirFoco > 0) pestania = 0 }

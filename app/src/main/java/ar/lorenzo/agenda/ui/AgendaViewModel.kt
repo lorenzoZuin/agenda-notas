@@ -17,6 +17,7 @@ import ar.lorenzo.agenda.diag.CASOS
 import ar.lorenzo.agenda.ia.MODELOS
 import ar.lorenzo.agenda.ia.Modelo
 import ar.lorenzo.agenda.proc.ProcesadorService
+import ar.lorenzo.agenda.proc.Resumenes
 import ar.lorenzo.agenda.texto.Consultas
 import ar.lorenzo.agenda.texto.DateParser
 import ar.lorenzo.agenda.texto.Tipo
@@ -71,6 +72,14 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     var modeloId by mutableStateOf(ajustes.modeloId)
         private set
     var mensajeAjustes by mutableStateOf("")
+    var resumenManana by mutableStateOf(ajustes.resumenActivo(Resumenes.MANANA))
+        private set
+    var resumenNoche by mutableStateOf(ajustes.resumenActivo(Resumenes.NOCHE))
+        private set
+    var horaManana by mutableStateOf(ajustes.horaResumen(Resumenes.MANANA))
+        private set
+    var horaNoche by mutableStateOf(ajustes.horaResumen(Resumenes.NOCHE))
+        private set
 
     var diagnostico by mutableStateOf("")
     var diagnosticando by mutableStateOf<String?>(null)
@@ -138,6 +147,20 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     fun borrarModelo(m: Modelo) = motor.borrar(m)
     fun bajarIdiomaVoz() { mensajeAjustes = dictado.bajarIdioma(ajustes.idiomaVoz) }
     val modelos = MODELOS
+
+    fun ponerResumen(tipo: String, activo: Boolean) {
+        ajustes.ponerResumenActivo(tipo, activo)
+        if (tipo == Resumenes.MANANA) resumenManana = activo else resumenNoche = activo
+        Resumenes.programar(getApplication())
+    }
+
+    fun ponerHoraResumen(tipo: String, min: Int) {
+        ajustes.ponerHoraResumen(tipo, min)
+        if (tipo == Resumenes.MANANA) horaManana = min else horaNoche = min
+        Resumenes.programar(getApplication())
+    }
+
+    fun probarResumen(tipo: String) = viewModelScope.launch { Resumenes.mostrar(getApplication(), tipo) }
 
     // ---------- Diagnóstico ----------
     fun correrDiagnostico() = viewModelScope.launch {

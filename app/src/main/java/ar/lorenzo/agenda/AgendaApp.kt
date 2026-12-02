@@ -8,6 +8,7 @@ import ar.lorenzo.agenda.data.AgendaDb
 import ar.lorenzo.agenda.data.Repositorio
 import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.proc.Procesador
+import ar.lorenzo.agenda.proc.Resumenes
 
 /** Preferencias simples de la app. */
 class Ajustes(context: Context) {
@@ -30,6 +31,12 @@ class Ajustes(context: Context) {
     var vozOffline: Boolean
         get() = p.getBoolean("vozOffline", true)
         set(v) = p.edit().putBoolean("vozOffline", v).apply()
+
+    // Resúmenes diarios: activado y hora (minutos desde medianoche).
+    fun resumenActivo(tipo: String): Boolean = p.getBoolean("resumen_$tipo", true)
+    fun ponerResumenActivo(tipo: String, v: Boolean) = p.edit().putBoolean("resumen_$tipo", v).apply()
+    fun horaResumen(tipo: String): Int = p.getInt("hora_$tipo", if (tipo == "manana") 8 * 60 else 20 * 60)
+    fun ponerHoraResumen(tipo: String, min: Int) = p.edit().putInt("hora_$tipo", min).apply()
 }
 
 /** Contenedor de dependencias de toda la app. */
@@ -49,13 +56,21 @@ class AgendaApp : Application() {
         repo = Repositorio(AgendaDb.crear(this))
         motor = Motor(this, ajustes)
         procesador = Procesador(repo, motor)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
             NotificationChannel(CANAL_PROCESO, "Procesando capturas", NotificationManager.IMPORTANCE_LOW)
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CANAL_RESUMEN, "Resumen del día", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "A la mañana, lo que tenés hoy; a la noche, lo que tenés mañana"
+            }
+        )
+        Resumenes.programar(this)
     }
 
     companion object {
         const val CANAL_PROCESO = "proceso"
+        const val CANAL_RESUMEN = "resumen"
     }
 }
 

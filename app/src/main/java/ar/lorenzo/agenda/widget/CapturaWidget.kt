@@ -19,6 +19,9 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -39,15 +42,21 @@ class CapturaWidget : GlanceAppWidget() {
         provideContent { Contenido(context) }
     }
 
+    /**
+     * La celda del launcher es alta: se deja transparente y se dibuja una barra delgada al medio,
+     * como los widgets de búsqueda.
+     */
     @Composable
     private fun Contenido(context: Context) {
-        Row(
-            GlanceModifier.fillMaxSize().background(Color(0xFF1F4A3F)).cornerRadius(28.dp).padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Boton(context, "Dictar", R.drawable.ic_mic_widget, MainActivity.ACCION_DICTAR, Color(0xFFC99A2E), GlanceModifier.defaultWeight())
-            Spacer(GlanceModifier.width(8.dp))
-            Boton(context, "Escribir", R.drawable.ic_editar_widget, MainActivity.ACCION_ESCRIBIR, Color(0xFFD5E4DC), GlanceModifier.defaultWeight())
+        Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Row(
+                GlanceModifier.fillMaxWidth().height(48.dp).background(Color(0xFFE3E6E4)).cornerRadius(24.dp).padding(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Boton(context, "Dictar", R.drawable.ic_mic_widget, MainActivity.ACCION_DICTAR, Color(0xFFC99A2E), GlanceModifier.defaultWeight())
+                Spacer(GlanceModifier.width(5.dp))
+                Boton(context, "Escribir", R.drawable.ic_editar_widget, MainActivity.ACCION_ESCRIBIR, Color(0xFFF8FAF7), GlanceModifier.defaultWeight())
+            }
         }
     }
 
@@ -59,15 +68,15 @@ class CapturaWidget : GlanceAppWidget() {
             .putExtra(MainActivity.EXTRA_ACCION, accion)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         Row(
-            modifier.fillMaxHeight().background(fondo).cornerRadius(22.dp).clickable(actionStartActivity(intent)),
+            modifier.fillMaxHeight().background(fondo).cornerRadius(19.dp).clickable(actionStartActivity(intent)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(ImageProvider(icono), contentDescription = null, modifier = GlanceModifier.size(22.dp))
+            Image(ImageProvider(icono), contentDescription = null, modifier = GlanceModifier.size(20.dp))
             Spacer(GlanceModifier.width(8.dp))
             Text(
                 texto,
-                style = TextStyle(color = ColorProvider(Color(0xFF14332B)), fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = ColorProvider(Color(0xFF14332B)), fontSize = 15.sp, fontWeight = FontWeight.Bold),
             )
         }
     }

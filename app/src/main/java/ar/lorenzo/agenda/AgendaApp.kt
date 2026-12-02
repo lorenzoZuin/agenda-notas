@@ -10,6 +10,16 @@ import ar.lorenzo.agenda.data.Repositorio
 import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.proc.Procesador
 import ar.lorenzo.agenda.proc.Resumenes
+import ar.lorenzo.agenda.widget.PendientesWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import java.time.LocalDate
 
 /** Preferencias simples de la app. */
 class Ajustes(context: Context) {
@@ -57,6 +67,8 @@ class Ajustes(context: Context) {
 
 /** Contenedor de dependencias de toda la app. */
 class AgendaApp : Application() {
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     lateinit var ajustes: Ajustes
         private set
     lateinit var repo: Repositorio
@@ -86,6 +98,17 @@ class AgendaApp : Application() {
             }
         )
         Resumenes.programar(this)
+        actualizarWidgetsAlCambiar()
+    }
+
+    /** Redibuja el widget de pendientes cada vez que cambian las tareas o los eventos de hoy. */
+    @OptIn(FlowPreview::class)
+    private fun actualizarWidgetsAlCambiar() {
+        val hoy = LocalDate.now().toEpochDay()
+        combine(repo.tareas.pendientes(), repo.eventos.enRangoFlow(hoy, hoy)) { _, _ -> }
+            .debounce(400)
+            .onEach { runCatching { PendientesWidget.actualizar(this) } }
+            .launchIn(ambito)
     }
 
     companion object {

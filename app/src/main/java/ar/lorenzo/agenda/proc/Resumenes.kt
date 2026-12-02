@@ -158,6 +158,7 @@ class ResumenReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 Resumenes.mostrar(context.applicationContext, tipo)
+                runCatching { ar.lorenzo.agenda.widget.PendientesWidget.actualizar(context.applicationContext) }
             } finally {
                 Resumenes.programar(context.applicationContext)
                 pendiente.finish()

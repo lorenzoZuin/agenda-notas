@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Agenda</string>
     <string name="widget_desc">Dictá o escribí una nota, tarea o evento</string>
+    <string name="widget_pendientes_desc">Lo que te queda hoy: eventos y tareas pendientes</string>
 </resources>

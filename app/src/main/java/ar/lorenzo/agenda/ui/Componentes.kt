@@ -396,14 +396,17 @@ fun Vacio(texto: String) {
  * [destacado] pinta el punto en bronce (lo próximo o lo que está pasando).
  */
 @Composable
-fun FilaEvento(e: Evento, dia: LocalDate?, destacado: Boolean = false, onClick: () -> Unit) {
+fun FilaEvento(
+    e: Evento, dia: LocalDate?, destacado: Boolean = false, onVer: ((Evento?) -> Unit)? = null, onClick: () -> Unit,
+) {
     val c = LocalColores.current
     val inicio = LocalDate.ofEpochDay(e.dia)
     val fin = e.diaFin?.let { LocalDate.ofEpochDay(it) }
     val continua = dia != null && inicio.isBefore(dia)
     val h1 = Formato.hora(e.horaMin)
     val h2 = Formato.hora(e.horaFinMin)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick)) {
+    val toque = if (onVer != null) Modifier.toqueEvento(e, onVer, onClick) else Modifier.clickable(onClick = onClick)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).then(toque)) {
         Column(Modifier.width(58.dp).padding(top = 12.dp)) {
             when {
                 continua -> Text("Sigue", style = MaterialTheme.typography.labelMedium, color = c.tintaSuave)

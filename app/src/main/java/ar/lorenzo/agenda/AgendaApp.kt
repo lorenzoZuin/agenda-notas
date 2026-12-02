@@ -38,6 +38,11 @@ class Ajustes(context: Context) {
         get() = p.getString("tema", "sistema")!!
         set(v) = p.edit().putString("tema", v).apply()
 
+    /** Vista de la pestaña Agenda: "lista", "semana" o "mes". */
+    var vistaAgenda: String
+        get() = p.getString("vistaAgenda", "lista")!!
+        set(v) = p.edit().putString("vistaAgenda", v).apply()
+
     /** Calendario del teléfono donde se copian los eventos; -1 = no sincronizar. */
     var calendarioId: Long
         get() = p.getLong("calendario", -1L)

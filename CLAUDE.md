@@ -32,7 +32,7 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 | `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v2 (`Evento.calId`, migración manual 1→2). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
 | `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`) y `Horario` (inicio/fin en ms; Kotlin puro, con tests). |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
-| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `Pantallas` (Tareas, Agenda, Ajustes), `Componentes` (barra de captura, tarjetas, filas, editor), `AgendaViewModel`. |
+| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar), `Pantallas` (Tareas, Ajustes), `Componentes` (barra de captura, tarjetas, filas, editor), `AgendaViewModel`. |
 | `widget/` | Widget Glance: barra gris delgada centrada con "Dictar" y "Escribir". |
 | `diag/` | `Casos.kt`: 29 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
 | `cpp/` | `llama_jni.cpp` + `CMakeLists.txt`. llama.cpp **fijado en `b12833`** (lo clona `scripts/fetch-llama.sh`). |

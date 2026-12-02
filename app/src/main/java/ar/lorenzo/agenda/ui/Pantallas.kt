@@ -66,16 +66,6 @@ import java.time.LocalTime
 
 private val MARGEN = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)
 
-/** El evento a resaltar: el que está pasando o el próximo de hoy. */
-private fun destacadoDeHoy(eventos: List<Evento>, dia: LocalDate): Long? {
-    if (dia != LocalDate.now()) return null
-    val ahora = LocalTime.now().let { it.hour * 60 + it.minute }
-    return eventos.firstOrNull { e ->
-        val h = e.horaMin ?: return@firstOrNull false
-        (e.horaFinMin ?: (h + 60)) > ahora && e.dia == dia.toEpochDay()
-    }?.id
-}
-
 // ---------------------------------------------------------------- Tareas
 
 @Composable
@@ -113,39 +103,6 @@ fun PantallaTareas(vm: AgendaViewModel) {
         }
         if (verHechas) items(hechas, key = { "h${it.id}" }) { t ->
             FilaTarea(t, onCheck = { vm.marcar(t, it) }) { vm.editando = Edicion(Tipo.TAREA, t.id) }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Agenda (lo que viene)
-
-@Composable
-fun PantallaAgenda(vm: AgendaViewModel) {
-    val c = LocalColores.current
-    val eventos by vm.proximos.collectAsState()
-    val hoy = LocalDate.now()
-    val porDia = eventos.groupBy { maxOf(it.dia, hoy.toEpochDay()) }.toSortedMap()
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = MARGEN) {
-        item {
-            Text("Lo que viene", style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.tinta)
-        }
-        if (porDia.isEmpty()) item { Vacio("No hay eventos agendados.") }
-        porDia.forEach { (epoch, lista) ->
-            val d = LocalDate.ofEpochDay(epoch)
-            item(key = "d$epoch") {
-                Row(Modifier.padding(top = 24.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
-                    Text("${d.dayOfMonth}", style = MaterialTheme.typography.headlineSmall, color = c.acento, modifier = Modifier.width(44.dp))
-                    Text(
-                        Formato.diaLargo(d, hoy).replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.titleSmall, color = c.tintaSuave, modifier = Modifier.padding(bottom = 3.dp),
-                    )
-                }
-            }
-            val destacado = destacadoDeHoy(lista, d)
-            items(lista, key = { "e${it.id}" }) { e ->
-                FilaEvento(e, d, destacado = e.id == destacado) { vm.editando = Edicion(Tipo.EVENTO, e.id) }
-            }
         }
     }
 }

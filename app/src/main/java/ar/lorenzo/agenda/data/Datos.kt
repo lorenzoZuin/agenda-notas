@@ -129,6 +129,9 @@ interface EventoDao {
     @Query("SELECT * FROM eventos WHERE dia <= :hasta AND COALESCE(diaFin, dia) >= :desde ORDER BY dia, horaMin IS NULL, horaMin")
     suspend fun enRango(desde: Long, hasta: Long): List<Evento>
 
+    @Query("SELECT * FROM eventos WHERE dia <= :hasta AND COALESCE(diaFin, dia) >= :desde ORDER BY dia, horaMin IS NULL, horaMin")
+    fun enRangoFlow(desde: Long, hasta: Long): Flow<List<Evento>>
+
     @Query("SELECT * FROM eventos WHERE COALESCE(diaFin, dia) >= :desde ORDER BY dia, horaMin IS NULL, horaMin LIMIT 200")
     fun proximos(desde: Long): Flow<List<Evento>>
 

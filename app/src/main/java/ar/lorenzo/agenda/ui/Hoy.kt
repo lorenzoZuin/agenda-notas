@@ -54,7 +54,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
 
-private val MESES_HOY = listOf(
+val MESES = listOf(
     "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 )
 
@@ -65,7 +65,7 @@ private val Esquina = RoundedCornerShape(22.dp)
 
 /** Minutos desde medianoche, actualizado cada 30 s para que "en 40 minutos" y la franja avancen. */
 @Composable
-private fun minutoActual(): Int {
+fun minutoActual(): Int {
     val t by produceState(LocalTime.now()) {
         while (true) {
             delay(30_000)
@@ -76,7 +76,7 @@ private fun minutoActual(): Int {
 }
 
 /** Inicio y fin (en minutos) que ocupa un evento dentro de [dia], o null si es de todo el día. */
-private fun tramo(e: Evento, dia: LocalDate): Pair<Int, Int>? {
+fun tramo(e: Evento, dia: LocalDate): Pair<Int, Int>? {
     val d = dia.toEpochDay()
     val empiezaAntes = e.dia < d
     val terminaDespues = (e.diaFin ?: e.dia) > d
@@ -188,7 +188,7 @@ private fun BloqueFecha(vm: AgendaViewModel, dia: LocalDate, hoy: LocalDate, mod
                 style = MaterialTheme.typography.titleMedium, color = c.sobreDestacado,
             )
             Text(
-                listOfNotNull(relativo?.takeIf { dia != hoy }?.lowercase(), "${MESES_HOY[dia.monthValue - 1]} ${dia.year}").joinToString(", "),
+                listOfNotNull(relativo?.takeIf { dia != hoy }?.lowercase(), "${MESES[dia.monthValue - 1]} ${dia.year}").joinToString(", "),
                 style = MaterialTheme.typography.bodySmall, color = c.destacadoSuave,
             )
         }

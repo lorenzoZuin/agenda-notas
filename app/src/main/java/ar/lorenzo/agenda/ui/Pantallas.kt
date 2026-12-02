@@ -6,6 +6,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.app.TimePickerDialog
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ar.lorenzo.agenda.cal.Calendario
 import ar.lorenzo.agenda.data.Evento
 import ar.lorenzo.agenda.diag.CASOS
 import ar.lorenzo.agenda.ia.EstadoModelo
@@ -318,6 +322,8 @@ fun PantallaAjustes(vm: AgendaViewModel) {
         )
         FilaResumen(vm, Resumenes.NOCHE, "A la noche", "Lo que tenés mañana", vm.resumenNoche, vm.horaNoche)
 
+        SeccionCalendario(vm)
+
         Seccion("Voz")
         Text("Idioma del dictado", style = MaterialTheme.typography.titleSmall, color = c.tinta)
         Text("es-AR no tiene paquete sin conexión; es-US entiende bien el castellano rioplatense.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
@@ -356,6 +362,79 @@ fun PantallaAjustes(vm: AgendaViewModel) {
                     Text(vm.diagnostico, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp, color = c.tinta)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SeccionCalendario(vm: AgendaViewModel) {
+    val c = LocalColores.current
+    val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        vm.refrescarCalendarios(elegirPrincipal = true)
+    }
+    LaunchedEffect(Unit) { vm.refrescarCalendarios() }
+
+    Seccion("Google Calendar")
+    Text(
+        "Los eventos que agendes se copian a un calendario de tu cuenta de Google, y el teléfono los sincroniza. " +
+            "Lo que cambies desde Google Calendar no vuelve a la app.",
+        style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
+    )
+    if (!vm.permisoCalendario) {
+        Button(onClick = { permiso.launch(Calendario.PERMISOS) }) { Text("Permitir acceso al calendario") }
+        return
+    }
+    if (vm.calendarios.isEmpty()) {
+        Text(
+            "No encontré calendarios donde se pueda escribir. Revisá que la cuenta de Google tenga el calendario sincronizado.",
+            style = MaterialTheme.typography.bodySmall, color = c.alerta,
+        )
+        return
+    }
+    val activo = vm.calendarioId >= 0
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Copiar los eventos", style = MaterialTheme.typography.titleSmall, color = c.tinta)
+            Text(
+                if (activo) "Al crear, editar o borrar un evento" else "Apagado",
+                style = MaterialTheme.typography.bodySmall, color = c.tintaSuave,
+            )
+        }
+        Switch(activo, { on ->
+            val principal = vm.calendarios.firstOrNull { it.deGoogle && it.principal } ?: vm.calendarios.first()
+            vm.elegirCalendario(if (on) principal.id else -1)
+        })
+    }
+    if (!activo) return
+    if (vm.calendarios.none { it.id == vm.calendarioId }) {
+        Text("El calendario elegido ya no está en el teléfono. Elegí otro.", style = MaterialTheme.typography.bodySmall, color = c.alerta)
+    }
+    Bloque {
+        vm.calendarios.forEach { cal ->
+            val sel = cal.id == vm.calendarioId
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .clickable(enabled = !sel && !vm.sincronizando) { vm.elegirCalendario(cal.id) }
+                    .padding(vertical = 6.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(cal.nombre, style = MaterialTheme.typography.titleMedium, color = if (sel) c.pino else c.tinta)
+                    Text(
+                        if (cal.deGoogle) cal.cuenta else "${cal.cuenta}, solo en el teléfono",
+                        style = MaterialTheme.typography.bodySmall, color = c.tintaSuave,
+                    )
+                }
+                if (sel) Text("En uso", style = MaterialTheme.typography.labelLarge, color = c.bronce)
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = { vm.sincronizarCalendario() }, enabled = !vm.sincronizando) {
+            Text(if (vm.sincronizando) "Copiando…" else "Sincronizar ahora")
+        }
+        if (vm.mensajeCalendario.isNotBlank()) {
+            Text(vm.mensajeCalendario, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave, modifier = Modifier.weight(1f))
         }
     }
 }

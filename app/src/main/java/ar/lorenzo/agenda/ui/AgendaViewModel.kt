@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ar.lorenzo.agenda.AgendaApp
+import ar.lorenzo.agenda.cal.CalendarioDisponible
 import ar.lorenzo.agenda.data.Campos
 import ar.lorenzo.agenda.data.Captura
 import ar.lorenzo.agenda.data.RespuestaConsulta
@@ -79,6 +80,17 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     var horaManana by mutableStateOf(ajustes.horaResumen(Resumenes.MANANA))
         private set
     var horaNoche by mutableStateOf(ajustes.horaResumen(Resumenes.NOCHE))
+        private set
+
+    // Google Calendar
+    var calendarioId by mutableStateOf(ajustes.calendarioId)
+        private set
+    var calendarios by mutableStateOf<List<CalendarioDisponible>>(emptyList())
+        private set
+    var permisoCalendario by mutableStateOf(a.calendario.permiso())
+        private set
+    var mensajeCalendario by mutableStateOf("")
+    var sincronizando by mutableStateOf(false)
         private set
 
     var diagnostico by mutableStateOf("")
@@ -158,6 +170,37 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         ajustes.ponerHoraResumen(tipo, min)
         if (tipo == Resumenes.MANANA) horaManana = min else horaNoche = min
         Resumenes.programar(getApplication())
+    }
+
+    /** Relee el permiso y la lista de calendarios (al abrir Ajustes o volver de pedir el permiso). */
+    fun refrescarCalendarios(elegirPrincipal: Boolean = false) = viewModelScope.launch {
+        permisoCalendario = a.calendario.permiso()
+        calendarios = a.calendario.disponibles()
+        // Recién dado el permiso: activar con el calendario principal de Google.
+        if (elegirPrincipal && calendarioId < 0) {
+            (calendarios.firstOrNull { it.deGoogle && it.principal } ?: calendarios.firstOrNull())?.let { elegirCalendario(it.id) }
+        }
+    }
+
+    /** Elige el calendario (o -1 para dejar de sincronizar) y copia ahí todos los eventos. */
+    fun elegirCalendario(id: Long) {
+        ajustes.calendarioId = id
+        calendarioId = id
+        mensajeCalendario = ""
+        if (id >= 0) sincronizarCalendario()
+    }
+
+    fun sincronizarCalendario() = viewModelScope.launch {
+        if (sincronizando) return@launch
+        sincronizando = true
+        val total = repo.eventos.todos().size
+        val n = repo.reflejarTodos()
+        mensajeCalendario = when {
+            total == 0 -> "Todavía no hay eventos para copiar."
+            n == total -> if (n == 1) "Se copió el evento." else "Se copiaron los $n eventos."
+            else -> "Se copiaron $n de $total eventos. Revisá el permiso del calendario."
+        }
+        sincronizando = false
     }
 
     fun probarResumen(tipo: String) = viewModelScope.launch { Resumenes.mostrar(getApplication(), tipo) }

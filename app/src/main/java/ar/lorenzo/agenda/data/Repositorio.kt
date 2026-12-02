@@ -18,7 +18,19 @@ data class RespuestaConsulta(val eventos: List<Evento>, val tareas: List<Tarea>,
     val vacia get() = eventos.isEmpty() && tareas.isEmpty() && notas.isEmpty()
 }
 
+/**
+ * Copia de los eventos en otro lado (Google Calendar). La app es la fuente: el espejo solo recibe cambios.
+ * Las implementaciones no deben tirar excepciones (si no hay permiso o está apagado, no hacen nada).
+ */
+interface EspejoEventos {
+    /** Crea o actualiza la copia. Devuelve su id, o null si no se sincronizó. */
+    suspend fun guardar(e: Evento): Long?
+    suspend fun borrar(calId: Long)
+}
+
 class Repositorio(val db: AgendaDb) {
+    var espejo: EspejoEventos? = null
+
     val notas = db.notas()
     val tareas = db.tareas()
     val eventos = db.eventos()
@@ -36,7 +48,7 @@ class Repositorio(val db: AgendaDb) {
                 diaFin = c.diaFin ?: if (c.horaFinMin != null) c.dia ?: hoy.toEpochDay() else null,
                 horaFinMin = c.horaFinMin,
             )
-        )
+        ).also { reflejar(it) }
         Tipo.CONSULTA -> null
     }
 
@@ -55,10 +67,24 @@ class Repositorio(val db: AgendaDb) {
         when (tipo) {
             Tipo.NOTA -> notas.get(id)?.let { notas.delete(it) }
             Tipo.TAREA -> tareas.get(id)?.let { tareas.delete(it) }
-            Tipo.EVENTO -> eventos.get(id)?.let { eventos.delete(it) }
+            Tipo.EVENTO -> eventos.get(id)?.let {
+                eventos.delete(it)
+                if (it.calId != null) espejo?.borrar(it.calId)
+            }
             else -> {}
         }
     }
+
+    /** Copia el evento al espejo y guarda el id que le dio. */
+    private suspend fun reflejar(id: Long): Boolean {
+        val e = eventos.get(id) ?: return false
+        val calId = espejo?.guardar(e) ?: return false
+        if (calId != e.calId) eventos.ponerCalId(id, calId)
+        return true
+    }
+
+    /** Pasa todos los eventos al espejo (al activarlo o cambiar de calendario). Devuelve cuántos copió. */
+    suspend fun reflejarTodos(): Int = eventos.todos().count { reflejar(it.id) }
 
     /**
      * Guarda la edición de un ítem. Si cambió el tipo, lo recrea como el nuevo tipo.
@@ -82,6 +108,7 @@ class Repositorio(val db: AgendaDb) {
                         diaFin = c.diaFin ?: if (c.horaFinMin != null) dia else null, horaFinMin = c.horaFinMin,
                     )
                 )
+                reflejar(id)
             }
             Tipo.CONSULTA -> {}
         }

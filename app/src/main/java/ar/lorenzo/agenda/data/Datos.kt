@@ -12,6 +12,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -49,6 +51,8 @@ data class Evento(
     val diaFin: Long? = null,
     val horaFinMin: Int? = null,
     val creadaEn: Long = System.currentTimeMillis(),
+    /** Id de la copia en el calendario de Google del teléfono (CalendarContract), si se sincronizó. */
+    val calId: Long? = null,
 )
 
 // Fechas como LocalDate (fuera de las entidades para que Room no intente guardarlas).
@@ -131,6 +135,12 @@ interface EventoDao {
     @Query("SELECT * FROM eventos WHERE id = :id")
     suspend fun get(id: Long): Evento?
 
+    @Query("SELECT * FROM eventos ORDER BY dia")
+    suspend fun todos(): List<Evento>
+
+    @Query("UPDATE eventos SET calId = :calId WHERE id = :id")
+    suspend fun ponerCalId(id: Long, calId: Long?)
+
     @Insert suspend fun insert(e: Evento): Long
     @Update suspend fun update(e: Evento)
     @Delete suspend fun delete(e: Evento)
@@ -158,7 +168,7 @@ interface CapturaDao {
     @Update suspend fun update(c: Captura)
 }
 
-@Database(entities = [Nota::class, Tarea::class, Evento::class, Captura::class], version = 1, exportSchema = true)
+@Database(entities = [Nota::class, Tarea::class, Evento::class, Captura::class], version = 2, exportSchema = true)
 abstract class AgendaDb : RoomDatabase() {
     abstract fun notas(): NotaDao
     abstract fun tareas(): TareaDao
@@ -167,6 +177,15 @@ abstract class AgendaDb : RoomDatabase() {
 
     companion object {
         fun crear(context: Context): AgendaDb =
-            Room.databaseBuilder(context, AgendaDb::class.java, "agenda.db").build()
+            Room.databaseBuilder(context, AgendaDb::class.java, "agenda.db")
+                .addMigrations(MIGRACION_1_2)
+                .build()
+
+        /** v2: id del evento en Google Calendar. */
+        private val MIGRACION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE eventos ADD COLUMN calId INTEGER")
+            }
+        }
     }
 }

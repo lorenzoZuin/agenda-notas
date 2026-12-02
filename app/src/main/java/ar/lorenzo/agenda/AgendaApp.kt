@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import ar.lorenzo.agenda.cal.Calendario
 import ar.lorenzo.agenda.data.AgendaDb
 import ar.lorenzo.agenda.data.Repositorio
 import ar.lorenzo.agenda.ia.Motor
@@ -32,6 +33,11 @@ class Ajustes(context: Context) {
         get() = p.getBoolean("vozOffline", true)
         set(v) = p.edit().putBoolean("vozOffline", v).apply()
 
+    /** Calendario del teléfono donde se copian los eventos; -1 = no sincronizar. */
+    var calendarioId: Long
+        get() = p.getLong("calendario", -1L)
+        set(v) = p.edit().putLong("calendario", v).apply()
+
     // Resúmenes diarios: activado y hora (minutos desde medianoche).
     fun resumenActivo(tipo: String): Boolean = p.getBoolean("resumen_$tipo", true)
     fun ponerResumenActivo(tipo: String, v: Boolean) = p.edit().putBoolean("resumen_$tipo", v).apply()
@@ -49,11 +55,15 @@ class AgendaApp : Application() {
         private set
     lateinit var procesador: Procesador
         private set
+    lateinit var calendario: Calendario
+        private set
 
     override fun onCreate() {
         super.onCreate()
         ajustes = Ajustes(this)
         repo = Repositorio(AgendaDb.crear(this))
+        calendario = Calendario(this, ajustes)
+        repo.espejo = calendario
         motor = Motor(this, ajustes)
         procesador = Procesador(repo, motor)
         val nm = getSystemService(NotificationManager::class.java)

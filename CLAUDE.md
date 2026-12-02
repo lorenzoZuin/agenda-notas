@@ -29,7 +29,8 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 | `texto/` | `DateParser` (fecha, hora, rangos desde/hasta, a.m./p.m., limpieza del texto), `Reglas` (clasificación sin IA, lugar por "en …", prefijos), `Consultas` (rango y categorías de una pregunta) y `Formato`. **Kotlin puro, sin Android**: se testea en JVM. |
 | `ia/` | `LlamaBridge` (JNI), `Motor` (descarga con DownloadManager, carga perezosa, prefijo en disco, libera la RAM a los 3 min sin uso), `Prompt` (instrucciones, gramática GBNF y lectura de la respuesta). |
 | `proc/` | `Procesador` (interpretar + guardar), `ProcesadorService` (servicio en primer plano tipo dataSync), `Resumenes` (notificaciones de las 8:00 y las 20:00 con alarmas exactas). |
-| `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). |
+| `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v2 (`Evento.calId`, migración manual 1→2). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
+| `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`) y `Horario` (inicio/fin en ms; Kotlin puro, con tests). |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
 | `ui/` | Compose: `Tema` (identidad visual), `Pantallas` (Hoy, Tareas, Agenda, Ajustes), `Componentes` (barra de captura, tarjetas, filas, editor), `AgendaViewModel`. |
 | `widget/` | Widget Glance: barra gris delgada centrada con "Dictar" y "Escribir". |
@@ -55,6 +56,10 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 - **Servicio en primer plano** para la IA: sin él, Android frena la app con la pantalla apagada
   (una frase llegó a tardar 195 s).
 - **Fin con solo hora = mismo día** que el inicio; si la hora de fin es anterior ("de 22 a 2"), al día siguiente.
+- **Google Calendar en un solo sentido** (app → calendario): se escribe con `CalendarContract` en el
+  calendario elegido del teléfono y Android lo sincroniza con la cuenta, sin OAuth. Sin hora = todo el
+  día (UTC, de medianoche a medianoche); sin fin = 1 hora. Si el evento ya no existe en el calendario
+  (lo borraron allá) o se cambió de calendario, se vuelve a crear. Lo editado en Google no vuelve.
 - Si el día de la semana no coincide con la fecha ("jueves 8 de diciembre" y era martes) se avisa en la tarjeta.
 
 ## Identidad visual (ver `ui/Tema.kt`)
@@ -92,8 +97,7 @@ dinámicos del sistema.
 ## Pendiente
 
 - [ ] Medir en el celular la IA con el formato corto (diagnóstico con el modelo descargado).
-- [ ] Sincronizar eventos con Google Calendar (plan: `CalendarContract` en el calendario de Google
-      del teléfono, así Android sincroniza sin OAuth).
+- [x] Sincronizar eventos con Google Calendar (Ajustes > Google Calendar). Falta probarlo en el celular.
 - [ ] Backup: Auto Backup de Android a Google Drive más exportar/importar en JSON.
 - [ ] Usar un modelo más grande en la PC por la red local (Ollama). Opciones: laptop Lenovo LOQ con
       16 GB y Nvidia (falta saber el modelo de placa) o un servidor siempre prendido (faltan CPU y RAM).

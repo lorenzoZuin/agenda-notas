@@ -50,12 +50,12 @@ class CapturaWidget : GlanceAppWidget() {
     private fun Contenido(context: Context) {
         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Row(
-                GlanceModifier.fillMaxWidth().height(48.dp).background(Color(0xFFE3E6E4)).cornerRadius(24.dp).padding(5.dp),
+                GlanceModifier.fillMaxWidth().height(48.dp).background(Color(0xFFE9E5DE)).cornerRadius(24.dp).padding(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Boton(context, "Dictar", R.drawable.ic_mic_widget, MainActivity.ACCION_DICTAR, Color(0xFFC99A2E), GlanceModifier.defaultWeight())
+                Boton(context, "Dictar", R.drawable.ic_mic_widget, MainActivity.ACCION_DICTAR, Color(0xFFF2643F), GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.width(5.dp))
-                Boton(context, "Escribir", R.drawable.ic_editar_widget, MainActivity.ACCION_ESCRIBIR, Color(0xFFF8FAF7), GlanceModifier.defaultWeight())
+                Boton(context, "Escribir", R.drawable.ic_editar_widget, MainActivity.ACCION_ESCRIBIR, Color(0xFFFFFFFF), GlanceModifier.defaultWeight())
             }
         }
     }
@@ -76,7 +76,7 @@ class CapturaWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.width(8.dp))
             Text(
                 texto,
-                style = TextStyle(color = ColorProvider(Color(0xFF14332B)), fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = ColorProvider(Color(0xFF1B1B1B)), fontSize = 15.sp, fontWeight = FontWeight.Bold),
             )
         }
     }

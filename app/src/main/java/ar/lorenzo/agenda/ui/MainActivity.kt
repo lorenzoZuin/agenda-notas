@@ -8,7 +8,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import android.graphics.Color as AndroidColor
+import androidx.compose.runtime.DisposableEffect
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
@@ -61,8 +64,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent { TemaAgenda { App(vm) } }
+        setContent {
+            val oscuro = esOscuro(vm.tema)
+            // Íconos de la barra de estado según el tema elegido, no el del sistema.
+            DisposableEffect(oscuro) {
+                val barra = if (oscuro) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = barra, navigationBarStyle = barra)
+                onDispose {}
+            }
+            TemaAgenda(vm.tema) { App(vm) }
+        }
         if (savedInstanceState == null) manejar(intent)
     }
 
@@ -153,7 +165,7 @@ private fun App(vm: AgendaViewModel) {
 
     val c = LocalColores.current
     Scaffold(
-        containerColor = c.hoja,
+        containerColor = c.fondo,
         bottomBar = {
             Column {
                 BarraCaptura(vm, conMicrofono)
@@ -174,11 +186,11 @@ private fun App(vm: AgendaViewModel) {
     vm.editando?.let { Editor(vm, it) }
 }
 
-/** Barra inferior propia: ícono y nombre, con una marca de bronce bajo la pestaña activa. */
+/** Barra inferior propia: ícono y nombre; la pestaña activa va en el color de acento. */
 @Composable
 private fun Navegacion(actual: Int, onElegir: (Int) -> Unit) {
     val c = LocalColores.current
-    Row(Modifier.fillMaxWidth().background(c.papel).navigationBarsPadding().height(62.dp)) {
+    Row(Modifier.fillMaxWidth().background(c.bloque).navigationBarsPadding().height(62.dp)) {
         Pestania.entries.forEachIndexed { i, p ->
             val sel = i == actual
             Column(
@@ -186,14 +198,14 @@ private fun Navegacion(actual: Int, onElegir: (Int) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(p.icono, null, Modifier.size(22.dp), tint = if (sel) c.pino else c.tintaSuave)
+                Icon(p.icono, null, Modifier.size(22.dp), tint = if (sel) c.acento else c.tintaSuave)
                 Text(
                     p.titulo, style = MaterialTheme.typography.labelSmall,
-                    color = if (sel) c.pino else c.tintaSuave, modifier = Modifier.padding(top = 2.dp),
+                    color = if (sel) c.acento else c.tintaSuave, modifier = Modifier.padding(top = 2.dp),
                 )
                 Box(
                     Modifier.padding(top = 4.dp).width(18.dp).height(3.dp).clip(CircleShape)
-                        .background(if (sel) c.bronce else Color.Transparent)
+                        .background(if (sel) c.acento else Color.Transparent)
                 )
             }
         }

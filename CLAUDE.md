@@ -32,7 +32,7 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 | `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v2 (`Evento.calId`, migración manual 1→2). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
 | `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`) y `Horario` (inicio/fin en ms; Kotlin puro, con tests). |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
-| `ui/` | Compose: `Tema` (identidad visual), `Pantallas` (Hoy, Tareas, Agenda, Ajustes), `Componentes` (barra de captura, tarjetas, filas, editor), `AgendaViewModel`. |
+| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `Pantallas` (Tareas, Agenda, Ajustes), `Componentes` (barra de captura, tarjetas, filas, editor), `AgendaViewModel`. |
 | `widget/` | Widget Glance: barra gris delgada centrada con "Dictar" y "Escribir". |
 | `diag/` | `Casos.kt`: 29 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
 | `cpp/` | `llama_jni.cpp` + `CMakeLists.txt`. llama.cpp **fijado en `b12833`** (lo clona `scripts/fetch-llama.sh`). |
@@ -64,12 +64,20 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 
 ## Identidad visual (ver `ui/Tema.kt`)
 
-Agenda de bolsillo de tapa verde. Pino `#1F4A3F` (estructura), hoja `#EEF2EE` (fondo),
-papel `#F8FAF7` (superficies), tinta `#17241F`, regla `#CFD9D3` (líneas) y **bronce `#C99A2E`**
-como único acento: micrófono, lo próximo del día y la pestaña activa. Tipografías: Bricolage
-Grotesque (fechas, horas con `tnum`, títulos) y Atkinson Hyperlegible (texto). La pantalla Hoy
-abre con el número del día en grande, y los eventos cuelgan de una línea de tiempo.
-Evitar: emojis, etiquetas en mayúsculas, separadores " · ", sombras en tarjetas y colores
+Estilo **Bento**: la pantalla se arma con bloques de color de esquinas redondeadas (22 dp), sin
+bordes ni sombras. Lorenzo lo eligió entre varias propuestas (lienzo "Agenda: 5 direcciones de diseño").
+Dos temas, que se eligen en Ajustes > Apariencia (Claro, Oscuro o Según el teléfono; por defecto, el teléfono):
+
+- **Coral** (claro), Space Grotesk: fondo `#F4F1EC`, bloques blancos, tinta `#1B1B1B`, fecha en coral
+  `#F2643F`, acento rojo ladrillo `#C2421F`, pendientes en amarillo `#FBE38E` y notas en celeste `#C9E4F5`.
+- **Noche** (oscuro), Sora: fondo `#0E0F13`, bloques `#1A1C23`, tinta `#EDEEF3`, fecha en violeta
+  `#7C5CFF`, acento lavanda `#B3A6FF`, pendientes en verde `#1F3B33` y notas en bordó `#3F2436`.
+
+Los colores van por rol en `Colores` (`fondo`, `bloque`, `acento`, `destacado`, `bloqueTareas`, …), nunca
+fijos en las pantallas. Hoy (`ui/Hoy.kt`): arriba el bloque de la fecha con el número grande, al lado
+"Ahora sigue" y la franja del día (8 a 22, con los eventos como bloques y una marca de la hora actual);
+debajo la agenda, y pendientes y notas lado a lado. Fuentes variables en `res/font` (peso por variación).
+Evitar: emojis, etiquetas en mayúsculas, separadores " · ", sombras, bordes en los bloques y colores
 dinámicos del sistema.
 
 ## Compilar, probar y publicar

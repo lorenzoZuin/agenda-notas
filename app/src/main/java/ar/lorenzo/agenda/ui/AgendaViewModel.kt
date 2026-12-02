@@ -82,6 +82,9 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     var horaNoche by mutableStateOf(ajustes.horaResumen(Resumenes.NOCHE))
         private set
 
+    var tema by mutableStateOf(ModoTema.de(ajustes.tema))
+        private set
+
     // Google Calendar
     var calendarioId by mutableStateOf(ajustes.calendarioId)
         private set
@@ -151,6 +154,7 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // ---------- Ajustes ----------
+    fun ponerTema(m: ModoTema) { ajustes.tema = m.clave; tema = m }
     fun ponerHilos(n: Int) { ajustes.hilos = n; hilos = n }
     fun ponerIdioma(l: String) { ajustes.idiomaVoz = l; idioma = l }
     fun ponerVozOffline(b: Boolean) { ajustes.vozOffline = b; vozOffline = b }

@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalTextApi::class)
+
 package ar.lorenzo.agenda.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -11,138 +14,169 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import ar.lorenzo.agenda.R
 
 /*
- * Identidad: una agenda de bolsillo de tapa verde.
- * Pino para la estructura, hoja gris salvia de fondo, reglas finas como las de una agenda,
- * y bronce (el broche) solo para el micrófono y lo que viene a continuación.
+ * Identidad "Bento": la pantalla se arma con bloques de color de esquinas redondeadas, sin bordes
+ * ni sombras. Dos temas:
+ *  - Coral (claro): fondo crema, bloques blancos, la fecha en coral, pendientes en amarillo y notas en celeste.
+ *  - Noche (oscuro): fondo casi negro, bloques grafito, la fecha en violeta, pendientes en verde y notas en bordó.
+ * El acento (micrófono, lo próximo, la pestaña activa) es rojo ladrillo en Coral y lavanda en Noche.
  */
 
 @Immutable
 data class Colores(
-    val pino: Color,
-    val pinoSuave: Color,
-    val hoja: Color,
-    val papel: Color,
+    val oscuro: Boolean,
+    /** Fondo de la pantalla, entre los bloques. */
+    val fondo: Color,
+    /** Bloques neutros (agenda, "ahora sigue", ajustes). */
+    val bloque: Color,
     val tinta: Color,
     val tintaSuave: Color,
+    /** Líneas finas y pistas vacías. */
     val regla: Color,
-    val bronce: Color,
-    val bronceSuave: Color,
-    val sobreBronce: Color,
+    /** Micrófono, lo próximo, la pestaña activa, botones. */
+    val acento: Color,
+    val acentoSuave: Color,
+    val sobreAcento: Color,
+    /** El bloque de la fecha y los eventos en la franja del día. */
+    val destacado: Color,
+    val sobreDestacado: Color,
+    val destacadoSuave: Color,
+    val bloqueTareas: Color,
+    val bloqueNotas: Color,
+    /** Barritas de color de los eventos, alternadas. */
+    val barra1: Color,
+    val barra2: Color,
     val alerta: Color,
 )
 
-val ColoresClaros = Colores(
-    pino = Color(0xFF1F4A3F),
-    pinoSuave = Color(0xFFD5E4DC),
-    hoja = Color(0xFFEEF2EE),
-    papel = Color(0xFFF8FAF7),
-    tinta = Color(0xFF17241F),
-    tintaSuave = Color(0xFF55675F),
-    regla = Color(0xFFCFD9D3),
-    bronce = Color(0xFFC99A2E),
-    bronceSuave = Color(0xFFF2E4BF),
-    sobreBronce = Color(0xFF14332B),
-    alerta = Color(0xFFB3412E),
+val ColoresCoral = Colores(
+    oscuro = false,
+    fondo = Color(0xFFF4F1EC),
+    bloque = Color(0xFFFFFFFF),
+    tinta = Color(0xFF1B1B1B),
+    tintaSuave = Color(0xFF615D57),
+    regla = Color(0xFFE6E1D9),
+    acento = Color(0xFFC2421F),
+    acentoSuave = Color(0xFFFBE3DA),
+    sobreAcento = Color(0xFFFFFFFF),
+    destacado = Color(0xFFF2643F),
+    sobreDestacado = Color(0xFF1B1B1B),
+    destacadoSuave = Color(0xFF3A1A10),
+    bloqueTareas = Color(0xFFFBE38E),
+    bloqueNotas = Color(0xFFC9E4F5),
+    barra1 = Color(0xFFC9E4F5),
+    barra2 = Color(0xFFFBE38E),
+    alerta = Color(0xFFA3341C),
 )
 
-val ColoresOscuros = Colores(
-    pino = Color(0xFF8CC4AE),
-    pinoSuave = Color(0xFF203A32),
-    hoja = Color(0xFF0F1E19),
-    papel = Color(0xFF162A23),
-    tinta = Color(0xFFE3EBE6),
-    tintaSuave = Color(0xFF9DB0A7),
-    regla = Color(0xFF2A4038),
-    bronce = Color(0xFFE0B656),
-    bronceSuave = Color(0xFF3B3220),
-    sobreBronce = Color(0xFF14332B),
-    alerta = Color(0xFFF08A73),
+val ColoresNoche = Colores(
+    oscuro = true,
+    fondo = Color(0xFF0E0F13),
+    bloque = Color(0xFF1A1C23),
+    tinta = Color(0xFFEDEEF3),
+    tintaSuave = Color(0xFF9A9FB0),
+    regla = Color(0xFF2A2D37),
+    acento = Color(0xFFB3A6FF),
+    acentoSuave = Color(0xFF2C2650),
+    sobreAcento = Color(0xFF0E0F13),
+    destacado = Color(0xFF7C5CFF),
+    sobreDestacado = Color(0xFFFFFFFF),
+    destacadoSuave = Color(0xFFE2DAFF),
+    bloqueTareas = Color(0xFF1F3B33),
+    bloqueNotas = Color(0xFF3F2436),
+    barra1 = Color(0xFF4B3FA8),
+    barra2 = Color(0xFF2F6B59),
+    alerta = Color(0xFFFF9C8A),
 )
 
-val LocalColores = staticCompositionLocalOf { ColoresClaros }
+val LocalColores = staticCompositionLocalOf { ColoresCoral }
 
-val Bricolage = FontFamily(
-    Font(R.font.bricolage_medium, FontWeight.Medium),
-    Font(R.font.bricolage_semibold, FontWeight.SemiBold),
-    Font(R.font.bricolage_extrabold, FontWeight.ExtraBold),
+/** Tema elegido en Ajustes. */
+enum class ModoTema(val clave: String, val etiqueta: String) {
+    CLARO("claro", "Claro"),
+    OSCURO("oscuro", "Oscuro"),
+    SISTEMA("sistema", "Según el teléfono");
+
+    companion object {
+        fun de(clave: String?) = entries.firstOrNull { it.clave == clave } ?: SISTEMA
+    }
+}
+
+// Fuentes variables (un solo archivo por familia; el peso se elige con la variación "wght").
+private fun variable(res: Int, vararg pesos: Int) = FontFamily(
+    pesos.map { w -> Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) }
 )
 
-val Atkinson = FontFamily(
-    Font(R.font.atkinson_regular, FontWeight.Normal),
-    Font(R.font.atkinson_italic, FontWeight.Normal, FontStyle.Italic),
-    Font(R.font.atkinson_bold, FontWeight.Bold),
-)
+val SpaceGrotesk = variable(R.font.space_grotesk, 400, 500, 600, 700)
+val Sora = variable(R.font.sora, 400, 500, 600, 700, 800)
 
-/** Horas con cifras tabulares para que la columna de la línea de tiempo quede alineada. */
-val EstiloHora = TextStyle(
-    fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp,
-    fontFeatureSettings = "tnum",
-)
+/** La familia del tema actual: Space Grotesk en Coral, Sora en Noche. */
+val LocalFuente = staticCompositionLocalOf { SpaceGrotesk }
 
-private val Tipografia = Typography(
-    // El número del día: la pieza memorable de la pantalla.
-    displayLarge = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 76.sp, lineHeight = 72.sp, letterSpacing = (-3).sp),
-    headlineSmall = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.5).sp),
-    titleLarge = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),
-    titleSmall = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = Atkinson, fontSize = 17.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Atkinson, fontSize = 15.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontFamily = Atkinson, fontSize = 13.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
-    labelSmall = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+/** Horas con cifras tabulares para que las columnas queden alineadas. */
+val EstiloHora: TextStyle
+    @Composable get() = TextStyle(
+        fontFamily = LocalFuente.current, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+private fun tipografia(f: FontFamily) = Typography(
+    // El número del día, dentro del bloque de la fecha.
+    displayLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.ExtraBold, fontSize = 84.sp, lineHeight = 80.sp, letterSpacing = (-3).sp),
+    headlineSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.5).sp),
+    titleLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp),
+    titleSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = f, fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontFamily = f, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = f, fontSize = 12.sp, lineHeight = 17.sp),
+    labelLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 15.sp),
 )
 
 private val Formas = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
-fun TemaAgenda(content: @Composable () -> Unit) {
-    val oscuro = isSystemInDarkTheme()
-    val c = if (oscuro) ColoresOscuros else ColoresClaros
-    val esquema = if (oscuro) {
-        darkColorScheme(
-            primary = c.pino, onPrimary = Color(0xFF0D2A22),
-            primaryContainer = c.pinoSuave, onPrimaryContainer = c.tinta,
-            secondary = c.bronce, onSecondary = c.sobreBronce,
-            secondaryContainer = c.bronceSuave, onSecondaryContainer = c.tinta,
-            background = c.hoja, onBackground = c.tinta,
-            surface = c.hoja, onSurface = c.tinta, onSurfaceVariant = c.tintaSuave,
-            surfaceVariant = c.papel, surfaceContainer = c.papel, surfaceContainerHigh = c.papel,
-            surfaceContainerHighest = c.pinoSuave, surfaceContainerLow = c.papel,
-            outline = c.tintaSuave, outlineVariant = c.regla, error = c.alerta,
-        )
-    } else {
-        lightColorScheme(
-            primary = c.pino, onPrimary = Color.White,
-            primaryContainer = c.pinoSuave, onPrimaryContainer = c.tinta,
-            secondary = c.bronce, onSecondary = c.sobreBronce,
-            secondaryContainer = c.bronceSuave, onSecondaryContainer = c.tinta,
-            background = c.hoja, onBackground = c.tinta,
-            surface = c.hoja, onSurface = c.tinta, onSurfaceVariant = c.tintaSuave,
-            surfaceVariant = c.papel, surfaceContainer = c.papel, surfaceContainerHigh = c.papel,
-            surfaceContainerHighest = c.pinoSuave, surfaceContainerLow = c.papel,
-            outline = c.tintaSuave, outlineVariant = c.regla, error = c.alerta,
-        )
-    }
-    CompositionLocalProvider(LocalColores provides c) {
-        MaterialTheme(colorScheme = esquema, typography = Tipografia, shapes = Formas, content = content)
+fun esOscuro(modo: ModoTema): Boolean = when (modo) {
+    ModoTema.CLARO -> false
+    ModoTema.OSCURO -> true
+    ModoTema.SISTEMA -> isSystemInDarkTheme()
+}
+
+@Composable
+fun TemaAgenda(modo: ModoTema, content: @Composable () -> Unit) {
+    val c = if (esOscuro(modo)) ColoresNoche else ColoresCoral
+    val fuente = if (c.oscuro) Sora else SpaceGrotesk
+    val base = if (c.oscuro) darkColorScheme() else lightColorScheme()
+    val esquema = base.copy(
+        primary = c.acento, onPrimary = c.sobreAcento,
+        primaryContainer = c.acentoSuave, onPrimaryContainer = c.tinta,
+        secondary = c.destacado, onSecondary = c.sobreDestacado,
+        secondaryContainer = c.acentoSuave, onSecondaryContainer = c.tinta,
+        background = c.fondo, onBackground = c.tinta,
+        surface = c.fondo, onSurface = c.tinta, onSurfaceVariant = c.tintaSuave,
+        surfaceVariant = c.bloque, surfaceContainer = c.bloque, surfaceContainerHigh = c.bloque,
+        surfaceContainerHighest = c.acentoSuave, surfaceContainerLow = c.bloque,
+        outline = c.tintaSuave, outlineVariant = c.regla, error = c.alerta,
+    )
+    CompositionLocalProvider(LocalColores provides c, LocalFuente provides fuente) {
+        MaterialTheme(colorScheme = esquema, typography = tipografia(fuente), shapes = Formas, content = content)
     }
 }

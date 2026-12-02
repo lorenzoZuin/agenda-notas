@@ -98,7 +98,7 @@ object Resumenes {
         lineas.forEach { estilo.addLine(it) }
         val n = Notification.Builder(context, AgendaApp.CANAL_RESUMEN)
             .setSmallIcon(R.drawable.ic_notif)
-            .setColor(Color.parseColor("#1F4A3F"))
+            .setColor(Color.parseColor("#C2421F"))
             .setContentTitle(titulo)
             .setContentText(lineas.firstOrNull() ?: "")
             .setStyle(if (lineas.size > 1) estilo else null)

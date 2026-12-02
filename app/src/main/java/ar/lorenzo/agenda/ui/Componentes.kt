@@ -100,8 +100,7 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxWidth().background(c.papel)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.regla))
+    Column(Modifier.fillMaxWidth().background(c.fondo)) {
         Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
             when (val e = estado) {
                 is EstadoDictado.Escuchando -> {
@@ -120,7 +119,7 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
                 }
                 is EstadoDictado.Procesando -> {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.bronce)
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.acento)
                         Spacer(Modifier.width(12.dp))
                         Text("Pasando la voz a texto", style = MaterialTheme.typography.bodyLarge, color = c.tintaSuave)
                     }
@@ -133,9 +132,9 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
                 EstadoDictado.Inactivo -> {}
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                val forma = RoundedCornerShape(26.dp)
+                val forma = RoundedCornerShape(18.dp)
                 Box(
-                    Modifier.weight(1f).heightIn(min = 52.dp).clip(forma).background(c.hoja).border(1.dp, c.regla, forma)
+                    Modifier.weight(1f).heightIn(min = 52.dp).clip(forma).background(c.bloque)
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -144,7 +143,7 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
                         value = vm.texto,
                         onValueChange = { vm.texto = it; vm.dictado.olvidarError() },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.tinta),
-                        cursorBrush = SolidColor(c.pino),
+                        cursorBrush = SolidColor(c.acento),
                         maxLines = 4,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { vm.enviarTexto() }),
@@ -154,14 +153,14 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 val escribiendo = vm.texto.isNotBlank()
                 Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(if (escribiendo) c.pino else c.bronce)
+                    Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(c.acento)
                         .clickable(onClickLabel = if (escribiendo) "Guardar" else "Dictar") {
                             if (escribiendo) vm.enviarTexto() else pedirMicrofono { vm.dictar() }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (escribiendo) Icon(Icons.Default.Send, "Guardar", tint = MaterialTheme.colorScheme.onPrimary)
-                    else Icon(painterResource(R.drawable.ic_mic), "Dictar", tint = c.sobreBronce, modifier = Modifier.size(26.dp))
+                    if (escribiendo) Icon(Icons.Default.Send, "Guardar", tint = c.sobreAcento)
+                    else Icon(painterResource(R.drawable.ic_mic), "Dictar", tint = c.sobreAcento, modifier = Modifier.size(26.dp))
                 }
             }
         }
@@ -175,7 +174,7 @@ private fun Ondas(nivel: Float, modifier: Modifier = Modifier) {
     val n by animateFloatAsState(nivel, label = "nivel")
     Row(modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         listOf(0.45f, 0.75f, 1f, 0.75f, 0.45f).forEach { k ->
-            Box(Modifier.width(5.dp).height((6 + 22 * n * k).dp).clip(CircleShape).background(c.bronce))
+            Box(Modifier.width(5.dp).height((6 + 22 * n * k).dp).clip(CircleShape).background(c.acento))
         }
     }
 }
@@ -190,10 +189,10 @@ fun TarjetaCaptura(vm: AgendaViewModel, cap: Captura) {
     val error = cap.estado == Captura.ERROR
     val barra = when {
         error -> c.alerta
-        lista -> c.bronce
+        lista -> c.acento
         else -> c.regla
     }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(MaterialTheme.shapes.medium).background(c.papel)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(MaterialTheme.shapes.large).background(c.bloque)) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(barra))
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,7 +219,7 @@ fun TarjetaCaptura(vm: AgendaViewModel, cap: Captura) {
                     Text("“${cap.texto}”", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = c.tinta)
                     LinearProgressIndicator(
                         Modifier.fillMaxWidth().padding(top = 10.dp, end = 10.dp).height(2.dp),
-                        color = c.bronce, trackColor = c.regla,
+                        color = c.acento, trackColor = c.regla,
                     )
                 }
                 tipo == Tipo.CONSULTA -> Respuesta(vm, cap)
@@ -274,7 +273,7 @@ private fun Respuesta(vm: AgendaViewModel, cap: Captura) {
         resp.eventos.forEachIndexed { i, e ->
             if (variosDias && (i == 0 || resp.eventos[i - 1].dia != e.dia)) {
                 Text(
-                    Formato.dia(LocalDate.ofEpochDay(e.dia)), style = MaterialTheme.typography.labelLarge, color = c.pino,
+                    Formato.dia(LocalDate.ofEpochDay(e.dia)), style = MaterialTheme.typography.labelLarge, color = c.acento,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
@@ -287,21 +286,21 @@ private fun Respuesta(vm: AgendaViewModel, cap: Captura) {
             }
         }
         if (resp.tareas.isNotEmpty()) {
-            Text("Pendientes", style = MaterialTheme.typography.labelLarge, color = c.pino, modifier = Modifier.padding(top = 8.dp))
+            Text("Pendientes", style = MaterialTheme.typography.labelLarge, color = c.acento, modifier = Modifier.padding(top = 8.dp))
         }
         resp.tareas.forEach { t ->
             Row(
                 Modifier.fillMaxWidth().clickable { vm.editando = Edicion(Tipo.TAREA, t.id) }.padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(10.dp).clip(CircleShape).border(1.5.dp, c.pino, CircleShape))
+                Box(Modifier.size(10.dp).clip(CircleShape).border(1.5.dp, c.acento, CircleShape))
                 Spacer(Modifier.width(10.dp))
                 Text(t.texto, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 t.dia?.let { Text(Formato.dia(LocalDate.ofEpochDay(it)), style = MaterialTheme.typography.bodySmall, color = c.tintaSuave) }
             }
         }
         if (resp.notas.isNotEmpty()) {
-            Text("Notas", style = MaterialTheme.typography.labelLarge, color = c.pino, modifier = Modifier.padding(top = 8.dp))
+            Text("Notas", style = MaterialTheme.typography.labelLarge, color = c.acento, modifier = Modifier.padding(top = 8.dp))
         }
         resp.notas.forEach { n ->
             Text(
@@ -344,13 +343,13 @@ fun Segmentado(opciones: List<Tipo>, elegido: Tipo?, onElegir: (Tipo) -> Unit) {
         opciones.forEach { t ->
             val sel = t == elegido
             Box(
-                Modifier.background(if (sel) c.pinoSuave else Color.Transparent)
+                Modifier.background(if (sel) c.acentoSuave else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onElegir(t) }
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Text(
                     t.etiqueta, style = MaterialTheme.typography.labelMedium,
-                    color = if (sel) c.pino else c.tintaSuave,
+                    color = if (sel) c.acento else c.tintaSuave,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
                 )
             }
@@ -421,7 +420,7 @@ fun FilaEvento(e: Evento, dia: LocalDate?, destacado: Boolean = false, onClick: 
             Box(Modifier.align(Alignment.TopCenter).width(2.dp).fillMaxHeight().background(c.regla))
             Box(
                 Modifier.align(Alignment.TopCenter).padding(top = 17.dp).size(if (destacado) 12.dp else 9.dp)
-                    .clip(CircleShape).background(if (destacado) c.bronce else c.pino)
+                    .clip(CircleShape).background(if (destacado) c.acento else c.acento)
             )
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, top = 10.dp, bottom = 14.dp)) {
@@ -446,8 +445,8 @@ fun FilaTarea(t: Tarea, onCheck: (Boolean) -> Unit, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.Top) {
         Box(
             Modifier.padding(top = 1.dp).size(24.dp).clip(CircleShape)
-                .background(if (t.hecha) c.pino else Color.Transparent)
-                .border(2.dp, if (vencida) c.alerta else c.pino, CircleShape)
+                .background(if (t.hecha) c.acento else Color.Transparent)
+                .border(2.dp, if (vencida) c.alerta else c.acento, CircleShape)
                 .toggleable(value = t.hecha, role = Role.Checkbox, onValueChange = onCheck),
             contentAlignment = Alignment.Center,
         ) {
@@ -527,7 +526,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
 
     AlertDialog(
         onDismissRequest = { vm.editando = null },
-        containerColor = c.papel,
+        containerColor = c.bloque,
         title = { Text("Editar", style = MaterialTheme.typography.titleLarge) },
         text = {
             if (cargado) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

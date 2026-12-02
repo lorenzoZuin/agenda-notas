@@ -33,6 +33,11 @@ class Ajustes(context: Context) {
         get() = p.getBoolean("vozOffline", true)
         set(v) = p.edit().putBoolean("vozOffline", v).apply()
 
+    /** "claro", "oscuro" o "sistema". */
+    var tema: String
+        get() = p.getString("tema", "sistema")!!
+        set(v) = p.edit().putString("tema", v).apply()
+
     /** Calendario del teléfono donde se copian los eventos; -1 = no sincronizar. */
     var calendarioId: Long
         get() = p.getLong("calendario", -1L)

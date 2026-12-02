@@ -29,6 +29,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Tests (fechas, reglas, formato de la IA)
+        run: ./gradlew --no-daemon testReleaseUnitTest
+
       - name: Compilar APK release
         run: ./gradlew --no-daemon assembleRelease
 

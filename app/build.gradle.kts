@@ -89,4 +89,6 @@ dependencies {
     ksp("androidx.room:room-compiler:$room")
 
     implementation("androidx.glance:glance-appwidget:1.1.1")
+
+    testImplementation("junit:junit:4.13.2")
 }

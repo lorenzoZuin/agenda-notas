@@ -1,0 +1,101 @@
+# Agenda — contexto del proyecto
+
+App Android **personal** de Lorenzo (Córdoba, Argentina) para notas diarias, tareas y eventos,
+capturados por **voz o texto**, con **IA local** en el celular. Todo el texto de la app y del código
+está en castellano rioplatense. Comunicate con Lorenzo en español.
+
+## Dispositivo y restricciones
+
+- Celular: **Motorola Moto G72** (Helio G99: 2 núcleos A76 + 6 A55, ~5,7 GB de RAM, Android 13, API 33).
+  La GPU no sirve para IA: el modelo corre en CPU.
+- `minSdk 31`, `targetSdk 35`, solo `arm64-v8a`.
+- Sin Play Store: el APK se instala a mano desde la release de GitHub.
+- Preferencias de Lorenzo: diseño propio (no Material por defecto), **sin emojis** en la app,
+  notas y tareas separadas, solo se guarda el texto (no el audio).
+
+## Arquitectura
+
+```
+Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (primer plano)
+                                                     └► Procesador.interpretar()
+                                                         ├─ DateParser   (reglas: fecha, hora, rangos)
+                                                         ├─ Motor (IA)   (tipo | texto | lugar)
+                                                         └─ Reglas       (ajustes y respaldo sin IA)
+                                                     └► Repositorio.crear(): Nota / Tarea / Evento
+```
+
+| Paquete | Qué hay |
+|---|---|
+| `texto/` | `DateParser` (fecha, hora, rangos desde/hasta, a.m./p.m., limpieza del texto), `Reglas` (clasificación sin IA, lugar por "en …", prefijos), `Consultas` (rango y categorías de una pregunta) y `Formato`. **Kotlin puro, sin Android**: se testea en JVM. |
+| `ia/` | `LlamaBridge` (JNI), `Motor` (descarga con DownloadManager, carga perezosa, prefijo en disco, libera la RAM a los 3 min sin uso), `Prompt` (instrucciones, gramática GBNF y lectura de la respuesta). |
+| `proc/` | `Procesador` (interpretar + guardar), `ProcesadorService` (servicio en primer plano tipo dataSync), `Resumenes` (notificaciones de las 8:00 y las 20:00 con alarmas exactas). |
+| `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). |
+| `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
+| `ui/` | Compose: `Tema` (identidad visual), `Pantallas` (Hoy, Tareas, Agenda, Ajustes), `Componentes` (barra de captura, tarjetas, filas, editor), `AgendaViewModel`. |
+| `widget/` | Widget Glance: barra gris delgada centrada con "Dictar" y "Escribir". |
+| `diag/` | `Casos.kt`: 29 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
+| `cpp/` | `llama_jni.cpp` + `CMakeLists.txt`. llama.cpp **fijado en `b12833`** (lo clona `scripts/fetch-llama.sh`). |
+
+## Decisiones (y por qué)
+
+- **Modelo: Qwen3.5 2B Q4_K_M** (`unsloth/Qwen3.5-2B-GGUF`). Acertó 18/18 en tipo, contra 9/10 de
+  Qwen3.5 0.8B, que además copiaba los ejemplos del prompt. Usa ~2,7 GB de RAM.
+- **2 hilos**: en el G72 fue lo más rápido (mediana 5,6 s y 5,3 tok/s, contra 6,2 s con 4 hilos y
+  6,8 s con 6). Con más hilos entran los núcleos lentos y frenan a todos.
+- **La IA solo decide `tipo|texto|lugar`** (formato corto, ~12 tokens en vez de ~22 del JSON),
+  restringido con gramática GBNF. **Fecha y hora las resuelve `DateParser`** con reglas: la IA se
+  equivocaba ("las cuatro de la tarde" → 14:00, "pasado mañana" → mañana) y las reglas aciertan 29/29.
+- **Regla fija**: si tiene hora o fecha de fin, es evento (la IA a veces decía "nota" o "tarea").
+- **Prefijo del prompt en disco**: procesar las instrucciones cuesta ~16-25 s en el G72. Se guarda el
+  estado de llama.cpp tras el system prompt (`nativeSavePrefix`/`nativeLoadPrefix`, por modelo y hash
+  del prompt) y se restaura en cada frase (~5 ms). Qwen3.5 es híbrido (recurrente), así que no admite
+  recortar la caché KV: por eso se usa un checkpoint de estado y no el prefijo común de la caché.
+- **Respaldo sin IA**: si no hay modelo, `Reglas` clasifica (29/29 en tipo y lugar en los tests).
+- **Voz**: `es-AR` no tiene paquete sin conexión; `es-US` anda bien. Por defecto: es-US, offline.
+- **Servicio en primer plano** para la IA: sin él, Android frena la app con la pantalla apagada
+  (una frase llegó a tardar 195 s).
+- **Fin con solo hora = mismo día** que el inicio; si la hora de fin es anterior ("de 22 a 2"), al día siguiente.
+- Si el día de la semana no coincide con la fecha ("jueves 8 de diciembre" y era martes) se avisa en la tarjeta.
+
+## Identidad visual (ver `ui/Tema.kt`)
+
+Agenda de bolsillo de tapa verde. Pino `#1F4A3F` (estructura), hoja `#EEF2EE` (fondo),
+papel `#F8FAF7` (superficies), tinta `#17241F`, regla `#CFD9D3` (líneas) y **bronce `#C99A2E`**
+como único acento: micrófono, lo próximo del día y la pestaña activa. Tipografías: Bricolage
+Grotesque (fechas, horas con `tnum`, títulos) y Atkinson Hyperlegible (texto). La pantalla Hoy
+abre con el número del día en grande, y los eventos cuelgan de una línea de tiempo.
+Evitar: emojis, etiquetas en mayúsculas, separadores " · ", sombras en tarjetas y colores
+dinámicos del sistema.
+
+## Compilar, probar y publicar
+
+- **CI** (`.github/workflows/build.yml`), en cada push a `main`: clona llama.cpp, corre
+  `testReleaseUnitTest`, compila `assembleRelease` y publica `agenda.apk` en la release **`agenda`**.
+  Firma con `agenda.keystore` (llave fija de esta app personal: permite actualizar sin perder datos).
+- **Desde una sesión de Claude en la nube** no hay Android SDK ni Maven de Google: no se puede
+  compilar el APK localmente. Se pushea a `main` y se espera el run por la API de GitHub; los logs
+  se pueden bajar con `GET /repos/lorenzoZuin/agenda-notas/actions/jobs/{job_id}/logs`.
+- La lógica de `texto/`, `ia/Prompt.kt` y `diag/` es Kotlin puro: se puede compilar y probar en JVM
+  sin Android. Gradle trae `kotlin-compiler-embeddable` en `/opt/gradle/lib` si no hay `kotlinc`.
+- El código nativo se puede compilar en x86 contra llama.cpp (con el `jni.h` del JDK) y probar
+  desde Java con un GGUF diminuto de pesos aleatorios armado con `gguf-py` + `models/ggml-vocab-qwen2.gguf`.
+- Hugging Face no es accesible desde la nube: los modelos los baja el celular.
+- No se pueden pushear tags: el prototipo de rendimiento quedó en la **rama `spike`**.
+- Las releases las crea CI con `gh release`.
+
+## Pruebas en el celular (Moto G72, Qwen3.5 2B)
+
+- 2 hilos: tipo 28/29, fecha 29/29, hora 29/29, lugar 29/29; mediana 5,6 s, máximo 7,8 s (formato JSON).
+- El formato corto `tipo|texto|lugar` **todavía no se midió en el celular** (Lorenzo aún no bajó el
+  modelo en la app nueva). El diagnóstico de Ajustes corre las 29 frases y muestra el estado del modelo.
+
+## Pendiente
+
+- [ ] Medir en el celular la IA con el formato corto (diagnóstico con el modelo descargado).
+- [ ] Sincronizar eventos con Google Calendar (plan: `CalendarContract` en el calendario de Google
+      del teléfono, así Android sincroniza sin OAuth).
+- [ ] Backup: Auto Backup de Android a Google Drive más exportar/importar en JSON.
+- [ ] Usar un modelo más grande en la PC por la red local (Ollama). Opciones: laptop Lenovo LOQ con
+      16 GB y Nvidia (falta saber el modelo de placa) o un servidor siempre prendido (faltan CPU y RAM).
+      Orden previsto: laptop → servidor → celular.
+- [ ] Recordatorios por evento (hoy solo existen los resúmenes de las 8:00 y las 20:00).

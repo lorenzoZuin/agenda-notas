@@ -25,15 +25,40 @@ object Reglas {
     )
     private val EVENTO = Regex(
         "\\b(turno|reunion|cumple|cumpleanos|partido|cena|almuerzo|cita|clase|examen|viaje|vuelo|fiesta|" +
-            "casamiento|evento|compromiso|entrevista|consulta medica|congreso|vacaciones)\\b"
+            "casamiento|evento|compromiso|entrevista|consulta medica|congreso|vacaciones|recibida|recibido|graduacion|" +
+            "colacion|acto|boda|show|recital|obra|torneo|carrera)\\b"
     )
+
+    /**
+     * Pedidos de guardar algo: "agendá", "anotá", "guardá", "recordame"... Nunca son consultas,
+     * aunque después venga "que tengo" ("anotá que tengo turno"). La voz los transcribe sin tilde.
+     */
+    private val ORDEN = Regex(
+        "^(?:por favor\\s+)?(?:agend[a-z]*|anot[a-z]*|guard[a-z]*|record[a-z]*|acordate|no te olvides|apunt[a-z]*|" +
+            "carg[a-z]*|agreg[a-z]*|pone|pon[eé]me|sum[a-z]*)\\b"
+    )
+
+    /** Con "agendá" (y no "anotá"/"guardá") lo que tiene fecha es un evento. */
+    private val AGENDAR = Regex("^(?:por favor\\s+)?agend[a-z]*\\b")
+
+    /** Señales de que la frase pregunta algo, aunque falte el signo (la voz no lo pone). */
+    private fun pregunta(texto: String, t: String) =
+        texto.contains('?') || PREGUNTA.containsMatchIn(t) || OTRAS_PREGUNTAS.containsMatchIn(t)
+
+    private val OTRAS_PREGUNTAS = Regex(
+        "\\b(si tengo|estoy (libre|ocupado)|tengo planes|hay algo|que hay|algo pendiente|me falta|mostra|ver (la|mi) agenda)\\b"
+    )
+
+    fun esOrden(texto: String) = ORDEN.containsMatchIn(DateParser.normalizar(texto).trim())
 
     /** Clasificación sin IA (se usa si el modelo no está disponible). */
     fun tipoSinIA(texto: String, cuando: Cuando): Tipo {
-        val t = DateParser.normalizar(texto)
+        val t = DateParser.normalizar(texto).trim()
+        val orden = ORDEN.containsMatchIn(t)
         return when {
-            texto.contains('?') || PREGUNTA.containsMatchIn(t) -> Tipo.CONSULTA
+            !orden && pregunta(texto, t) -> Tipo.CONSULTA
             cuando.hora != null || cuando.fechaFin != null -> Tipo.EVENTO
+            cuando.fecha != null && AGENDAR.containsMatchIn(t) -> Tipo.EVENTO
             PASADO.containsMatchIn(t) -> Tipo.NOTA
             cuando.fecha != null && EVENTO.containsMatchIn(t) -> Tipo.EVENTO
             TAREA.containsMatchIn(t) -> Tipo.TAREA
@@ -74,10 +99,20 @@ object Reglas {
         return l
     }
 
-    /** Corrige la decisión de la IA: lo que tiene hora o fecha de fin es un evento. */
-    fun ajustar(tipo: Tipo, cuando: Cuando): Tipo = when {
-        tipo == Tipo.CONSULTA -> tipo
-        cuando.hora != null || cuando.fechaFin != null -> Tipo.EVENTO
-        else -> tipo
+    /**
+     * Corrige la decisión de la IA:
+     * - lo que tiene hora o fecha de fin es un evento;
+     * - "consulta" solo vale si la frase pregunta algo y no es un pedido de guardar
+     *   ("agendá recibida de Rochi el 18 de diciembre" no es una consulta); si no, deciden las reglas.
+     */
+    fun ajustar(tipo: Tipo, cuando: Cuando, texto: String): Tipo {
+        val t = DateParser.normalizar(texto).trim()
+        if (tipo == Tipo.CONSULTA) {
+            return if (!ORDEN.containsMatchIn(t) && pregunta(texto, t)) tipo else tipoSinIA(texto, cuando)
+        }
+        return when {
+            cuando.hora != null || cuando.fechaFin != null -> Tipo.EVENTO
+            else -> tipo
+        }
     }
 }

@@ -41,7 +41,7 @@ class Procesador(private val repo: Repositorio, private val motor: Motor) {
         val t0 = SystemClock.elapsedRealtime()
         val cuando = DateParser.parse(frase, hoy)
         val ia = motor.clasificar(frase)
-        val tipo = ia?.tipo?.let { Reglas.ajustar(it, cuando) } ?: Reglas.tipoSinIA(frase, cuando)
+        val tipo = ia?.tipo?.let { Reglas.ajustar(it, cuando, frase) } ?: Reglas.tipoSinIA(frase, cuando)
         val base = ia?.texto ?: Reglas.quitarPrefijos(frase)
         val lugar = if (ia != null) ia.lugar
         else if (tipo == Tipo.CONSULTA) null

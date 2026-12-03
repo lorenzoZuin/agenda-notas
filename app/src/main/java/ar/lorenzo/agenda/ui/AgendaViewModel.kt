@@ -33,13 +33,16 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
 
-/** Ítem abierto en el editor. Con [id] = [NUEVO] el editor crea uno en vez de editar. */
-data class Edicion(val tipo: Tipo, val id: Long) {
+/**
+ * Ítem abierto en el editor. Con [id] = [NUEVO] el editor crea uno en vez de editar;
+ * [dia] precarga la fecha de uno nuevo (el día que se está mirando en Hoy).
+ */
+data class Edicion(val tipo: Tipo, val id: Long, val dia: LocalDate? = null) {
     val esNueva get() = id == NUEVO
 
     companion object {
         const val NUEVO = 0L
-        fun nueva(tipo: Tipo) = Edicion(tipo, NUEVO)
+        fun nueva(tipo: Tipo, dia: LocalDate? = null) = Edicion(tipo, NUEVO, dia)
     }
 }
 

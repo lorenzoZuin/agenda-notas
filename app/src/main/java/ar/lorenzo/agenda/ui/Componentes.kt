@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Place
@@ -93,6 +94,7 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
     val estado by vm.dictado.estado.collectAsState()
     val foco = remember { FocusRequester() }
     val teclado = LocalSoftwareKeyboardController.current
+    var menuNuevo by remember { mutableStateOf(false) }
     LaunchedEffect(vm.pedirFoco) {
         if (vm.pedirFoco > 0) {
             foco.requestFocus()
@@ -131,6 +133,30 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
                 )
                 EstadoDictado.Inactivo -> {}
             }
+            val escribiendo = vm.texto.isNotBlank()
+            // Carga a mano, sin IA: abre el editor del tipo elegido.
+            if (menuNuevo && !escribiendo) Row(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    Triple(Tipo.EVENTO, c.destacadoSuave, c.tinta),
+                    Triple(Tipo.TAREA, c.bloqueTareas, c.tinta),
+                    Triple(Tipo.NOTA, c.bloqueNotas, c.tinta),
+                ).forEach { (t, fondo, tinta) ->
+                    Box(
+                        Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(16.dp)).background(fondo)
+                            .clickable(onClickLabel = "Nuevo ${t.etiqueta.lowercase()}") {
+                                menuNuevo = false
+                                val dia = vm.dia.value
+                                vm.editando = Edicion.nueva(t, dia.takeIf { it != LocalDate.now() && t != Tipo.TAREA })
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(t.etiqueta, style = MaterialTheme.typography.labelLarge, color = tinta, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 val forma = RoundedCornerShape(18.dp)
                 Box(
@@ -151,7 +177,21 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                val escribiendo = vm.texto.isNotBlank()
+                if (!escribiendo) {
+                    Box(
+                        Modifier.size(52.dp).clip(RoundedCornerShape(18.dp))
+                            .background(if (menuNuevo) c.acentoSuave else c.bloque)
+                            .clickable(onClickLabel = if (menuNuevo) "Cerrar" else "Cargar a mano") { menuNuevo = !menuNuevo },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            if (menuNuevo) Icons.Default.Close else Icons.Default.Add,
+                            if (menuNuevo) "Cerrar" else "Cargar evento, tarea o nota",
+                            tint = if (menuNuevo) c.acento else c.tinta, modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
                 Box(
                     Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(c.acento)
                         .clickable(onClickLabel = if (escribiendo) "Guardar" else "Dictar") {
@@ -508,6 +548,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
     val focoTexto = remember(e) { FocusRequester() }
     val tecladoEditor = LocalSoftwareKeyboardController.current
     LaunchedEffect(e) {
+        if (e.esNueva && e.dia != null) cuando = Formato.cuandoTexto(e.dia, null, null, null)
         if (!e.esNueva) vm.campos(e.tipo, e.id)?.let { k ->
             texto = k.texto
             lugar = k.lugar ?: ""

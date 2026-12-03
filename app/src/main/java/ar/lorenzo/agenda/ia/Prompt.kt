@@ -15,7 +15,7 @@ Respondés una sola línea: tipo|texto|lugar
   evento: algo que pasa en un día u hora (turno, reunión, cumpleaños, partido, viaje).
   tarea: algo que hay que hacer, sin hora fija.
   nota: información o un registro para guardar.
-  consulta: la persona quiere saber algo de su agenda, tareas o notas, aunque no haya signos de pregunta ("qué tengo", "me gustaría saber", "decime si").
+  consulta: la persona quiere saber algo de su agenda, tareas o notas, aunque no haya signos de pregunta ("qué tengo", "me gustaría saber", "decime si"). Si empieza con agendá, anotá, guardá o recordame, nunca es consulta.
 - texto: resumen corto del mensaje, sin fecha, hora ni lugar. Conservá con quién es ("reunión con Cata"). Nunca copies texto de los ejemplos.
 - lugar: dónde ocurre si se menciona (local, dirección, consultorio, casa de alguien), sin "en"; si no, "-".
 Ejemplos:
@@ -37,6 +37,8 @@ Mensaje: acordate de mandarle el presupuesto a Carlos
 Salida: tarea|mandarle el presupuesto a Carlos|-
 Mensaje: cena el sábado en lo de Ana
 Salida: evento|cena|lo de Ana
+Mensaje: agendá la recibida de Rochi el 18 de diciembre
+Salida: evento|recibida de Rochi|-
 Mensaje: el jueves de 10 a 11 reunión con Pedro por el proyecto
 Salida: evento|reunión con Pedro por el proyecto|-
 """.trim()

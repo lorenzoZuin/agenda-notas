@@ -32,9 +32,9 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 | `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v2 (`Evento.calId`, migración manual 1→2). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
 | `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`) y `Horario` (inicio/fin en ms; Kotlin puro, con tests). |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
-| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar), `Pantallas` (Tareas, Ajustes), `Componentes` (barra de captura, tarjetas, filas, editor), `AgendaViewModel`. |
+| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar), `Pantallas` (Tareas, Ajustes), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
 | `widget/` | Widgets Glance: `CapturaWidget` (barra delgada con "Dictar", "Escribir", "Tarea" y "Nota"; los dos últimos abren el editor para crear directo, sin IA; si el widget mide menos de 340 dp quedan solo los íconos) y `PendientesWidget` (compacto, 3×2: eventos que faltan hoy y tareas pendientes; el círculo marca la tarea como hecha). Se redibujan al cambiar tareas o eventos (`AgendaApp`), a las 8:00 y cada 30 min. |
-| `diag/` | `Casos.kt`: 29 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
+| `diag/` | `Casos.kt`: 31 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
 | `cpp/` | `llama_jni.cpp` + `CMakeLists.txt`. llama.cpp **fijado en `b12833`** (lo clona `scripts/fetch-llama.sh`). |
 
 ## Decisiones (y por qué)
@@ -51,6 +51,9 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
   estado de llama.cpp tras el system prompt (`nativeSavePrefix`/`nativeLoadPrefix`, por modelo y hash
   del prompt) y se restaura en cada frase (~5 ms). Qwen3.5 es híbrido (recurrente), así que no admite
   recortar la caché KV: por eso se usa un checkpoint de estado y no el prefijo común de la caché.
+- **"Consulta" de la IA se revisa**: solo vale si la frase pregunta algo (signo, "qué tengo", "decime si"…)
+  y no empieza con un pedido de guardar (agendá, anotá, guardá, recordame). Si no, clasifican las reglas.
+  Caso real: "agenda recibida rochi el 18 de diciembre" salía como consulta. Con "agendá" + fecha es evento.
 - **Respaldo sin IA**: si no hay modelo, `Reglas` clasifica (29/29 en tipo y lugar en los tests).
 - **Voz**: `es-AR` no tiene paquete sin conexión; `es-US` anda bien. Por defecto: es-US, offline.
 - **Servicio en primer plano** para la IA: sin él, Android frena la app con la pantalla apagada

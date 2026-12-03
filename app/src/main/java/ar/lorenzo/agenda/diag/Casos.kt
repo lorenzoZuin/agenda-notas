@@ -47,4 +47,7 @@ val CASOS = listOf(
     Caso("congreso del 3 al 5 de diciembre en el Hotel Quinto Centenario", "evento", "dm:3-12", null, "dm:5-12", null, "quinto centenario"),
     Caso("vacaciones del lunes al viernes", "evento", "dow:1", null, "dow:5", null),
     Caso("turno con la dermatóloga el lunes a las 10 en el Sanatorio Allende", "evento", "dow:1", "10:00", lugar = "allende"),
+    // Pedidos de guardar que no son consultas
+    Caso("agenda recibida rochi el 18 de diciembre", "evento", "dm:18-12", null),
+    Caso("anotá que tengo que llevar el auto al service", "tarea", null, null),
 )

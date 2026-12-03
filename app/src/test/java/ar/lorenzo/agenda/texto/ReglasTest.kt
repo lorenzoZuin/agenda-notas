@@ -27,8 +27,21 @@ class ReglasTest {
     @Test
     fun loQueTieneHoraOFinEsEvento() {
         val w = DateParser.parse("vacaciones del lunes al viernes", hoy)
-        assertEquals(Tipo.EVENTO, Reglas.ajustar(Tipo.NOTA, w))
-        assertEquals(Tipo.CONSULTA, Reglas.ajustar(Tipo.CONSULTA, DateParser.parse("qué tengo mañana a las 10", hoy)))
+        assertEquals(Tipo.EVENTO, Reglas.ajustar(Tipo.NOTA, w, "vacaciones del lunes al viernes"))
+        val q = "qué tengo mañana a las 10"
+        assertEquals(Tipo.CONSULTA, Reglas.ajustar(Tipo.CONSULTA, DateParser.parse(q, hoy), q))
+    }
+
+    /** Si la IA dice "consulta" pero la frase es un pedido de guardar, deciden las reglas. */
+    @Test
+    fun pedidoDeGuardarNoEsConsulta() {
+        fun ajustado(f: String) = Reglas.ajustar(Tipo.CONSULTA, DateParser.parse(f, hoy), f)
+        assertEquals(Tipo.EVENTO, ajustado("agenda recibida rochi el 18 de diciembre"))
+        assertEquals(Tipo.EVENTO, ajustado("agendá la recibida de Rochi el 18 de diciembre"))
+        assertEquals(Tipo.TAREA, ajustado("anotá que tengo que llevar el auto al service"))
+        assertEquals(Tipo.NOTA, ajustado("guardá que la clave del wifi es pepito"))
+        assertEquals(Tipo.CONSULTA, ajustado("me gustaría saber si el jueves tengo planes"))
+        assertEquals(Tipo.CONSULTA, ajustado("decime si estoy libre el sábado"))
     }
 
     @Test

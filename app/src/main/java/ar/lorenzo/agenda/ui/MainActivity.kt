@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import ar.lorenzo.agenda.proc.Resumenes
+import ar.lorenzo.agenda.texto.Tipo
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
         vm.dictado.detener()
     }
 
-    /** Acciones del widget: "dictar" o "escribir". */
+    /** Acciones del widget: "dictar", "escribir", "tarea" o "nota". */
     private fun manejar(intent: Intent?) {
         // Notificación de resumen: abrir el día que resume.
         val dia = intent?.getLongExtra(Resumenes.EXTRA_DIA, Long.MIN_VALUE) ?: Long.MIN_VALUE
@@ -105,6 +106,8 @@ class MainActivity : ComponentActivity() {
         when (intent?.getStringExtra(EXTRA_ACCION) ?: intent?.data?.host) {
             ACCION_DICTAR -> vm.accionPendiente = ACCION_DICTAR
             ACCION_ESCRIBIR -> vm.pedirFoco++
+            ACCION_TAREA -> vm.editando = Edicion.nueva(Tipo.TAREA)
+            ACCION_NOTA -> vm.editando = Edicion.nueva(Tipo.NOTA)
         }
     }
 
@@ -112,6 +115,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ACCION = "accion"
         const val ACCION_DICTAR = "dictar"
         const val ACCION_ESCRIBIR = "escribir"
+        const val ACCION_TAREA = "tarea"
+        const val ACCION_NOTA = "nota"
         const val ACCION_VER_DIA = "ver_dia"
     }
 }

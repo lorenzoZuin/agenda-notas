@@ -505,8 +505,10 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
     var texto by remember(e) { mutableStateOf("") }
     var lugar by remember(e) { mutableStateOf("") }
     var cuando by remember(e) { mutableStateOf("") }
+    val focoTexto = remember(e) { FocusRequester() }
+    val tecladoEditor = LocalSoftwareKeyboardController.current
     LaunchedEffect(e) {
-        vm.campos(e.tipo, e.id)?.let { k ->
+        if (!e.esNueva) vm.campos(e.tipo, e.id)?.let { k ->
             texto = k.texto
             lugar = k.lugar ?: ""
             cuando = Formato.cuandoTexto(
@@ -530,14 +532,27 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
     AlertDialog(
         onDismissRequest = { vm.editando = null },
         containerColor = c.bloque,
-        title = { Text("Editar", style = MaterialTheme.typography.titleLarge) },
+        title = {
+            val titulo = when {
+                !e.esNueva -> "Editar"
+                tipo == Tipo.TAREA -> "Nueva tarea"
+                tipo == Tipo.NOTA -> "Nueva nota"
+                else -> "Nuevo evento"
+            }
+            Text(titulo, style = MaterialTheme.typography.titleLarge)
+        },
         text = {
             if (cargado) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Segmentado(TIPOS, tipo) { tipo = it }
                 OutlinedTextField(
                     texto, { texto = it }, label = { Text(if (tipo == Tipo.EVENTO) "Título" else "Texto") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focoTexto),
                 )
+                // Al agregar desde el widget, el cursor queda listo en el texto.
+                if (e.esNueva) LaunchedEffect(Unit) {
+                    runCatching { focoTexto.requestFocus() }
+                    tecladoEditor?.show()
+                }
                 OutlinedTextField(
                     lugar, { lugar = it }, label = { Text("Lugar") }, placeholder = { Text("Opcional") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -565,7 +580,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { vm.borrar(e) }) { Text("Borrar", color = c.alerta) }
+                if (!e.esNueva) TextButton(onClick = { vm.borrar(e) }) { Text("Borrar", color = c.alerta) }
                 TextButton(onClick = { vm.editando = null }) { Text("Cancelar", color = c.tintaSuave) }
             }
         },

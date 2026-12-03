@@ -33,8 +33,15 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
 
-/** Ítem abierto en el editor. */
-data class Edicion(val tipo: Tipo, val id: Long)
+/** Ítem abierto en el editor. Con [id] = [NUEVO] el editor crea uno en vez de editar. */
+data class Edicion(val tipo: Tipo, val id: Long) {
+    val esNueva get() = id == NUEVO
+
+    companion object {
+        const val NUEVO = 0L
+        fun nueva(tipo: Tipo) = Edicion(tipo, NUEVO)
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AgendaViewModel(application: Application) : AndroidViewModel(application) {
@@ -147,7 +154,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     fun marcar(t: Tarea, hecha: Boolean) = viewModelScope.launch { repo.marcar(t, hecha) }
 
     fun guardarEdicion(e: Edicion, nuevo: Tipo, c: Campos) = viewModelScope.launch {
-        repo.guardarEdicion(e.tipo, e.id, nuevo, c, LocalDate.now())
+        if (e.esNueva) repo.crear(nuevo, c, LocalDate.now())
+        else repo.guardarEdicion(e.tipo, e.id, nuevo, c, LocalDate.now())
         editando = null
     }
 

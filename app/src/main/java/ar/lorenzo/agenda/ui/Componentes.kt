@@ -309,7 +309,13 @@ private fun Respuesta(vm: AgendaViewModel, cap: Captura) {
     val variosDias = resp.eventos.map { it.dia }.distinct().size > 1
     Column(Modifier.padding(end = 10.dp)) {
         Text(titulo, style = MaterialTheme.typography.titleMedium, color = c.tinta)
-        if (resp.vacia) Text("No tenés nada anotado.", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave)
+        resp.texto?.let {
+            Text(
+                it, style = MaterialTheme.typography.bodyLarge, color = c.tinta,
+                modifier = Modifier.padding(top = 4.dp, bottom = if (resp.vacia) 0.dp else 4.dp),
+            )
+        }
+        if (resp.vacia && resp.texto == null) Text("No tenés nada anotado.", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave)
         resp.eventos.forEachIndexed { i, e ->
             if (variosDias && (i == 0 || resp.eventos[i - 1].dia != e.dia)) {
                 Text(

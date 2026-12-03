@@ -1,6 +1,9 @@
 package ar.lorenzo.agenda.data
 
 import ar.lorenzo.agenda.texto.Consulta
+import ar.lorenzo.agenda.texto.Intencion
+import ar.lorenzo.agenda.texto.Item
+import ar.lorenzo.agenda.texto.Respondedor
 import ar.lorenzo.agenda.texto.Tipo
 import java.time.LocalDate
 
@@ -14,9 +17,19 @@ data class Campos(
     val horaFinMin: Int? = null,
 )
 
-data class RespuestaConsulta(val eventos: List<Evento>, val tareas: List<Tarea>, val notas: List<Nota>) {
+/** Lo que se muestra de una consulta: la respuesta en texto (si hay) y los ítems que la respaldan. */
+data class RespuestaConsulta(
+    val eventos: List<Evento>,
+    val tareas: List<Tarea>,
+    val notas: List<Nota>,
+    val texto: String? = null,
+) {
     val vacia get() = eventos.isEmpty() && tareas.isEmpty() && notas.isEmpty()
 }
+
+private fun Evento.item() = Item(Tipo.EVENTO, titulo, fecha, fechaFin, horaMin, lugar)
+private fun Tarea.item() = Item(Tipo.TAREA, texto, fecha, null, null, lugar)
+private fun Nota.item() = Item(Tipo.NOTA, texto, fecha, null, null, lugar)
 
 /**
  * Copia de los eventos en otro lado (Google Calendar). La app es la fuente: el espejo solo recibe cambios.
@@ -132,15 +145,39 @@ class Repositorio(val db: AgendaDb) {
         capturas.update(captura.copy(refId = null, vista = true))
     }
 
-    suspend fun consultar(q: Consulta): RespuestaConsulta {
+    suspend fun consultar(q: Consulta, hoy: LocalDate, ahoraMin: Int): RespuestaConsulta {
         val d1 = q.desde.toEpochDay()
         val d2 = q.hasta.toEpochDay()
-        val ev = if (q.eventos) eventos.enRango(d1, d2) else emptyList()
-        val ta = if (!q.tareas) emptyList() else tareas.pendientesLista().filter { t ->
-            q.sinFecha || t.dia == null || t.dia <= d2
+        return when (q.intencion) {
+            // "cuándo es X": se busca en todo, no solo en el rango.
+            Intencion.CUANDO -> {
+                val busqueda = q.busqueda.orEmpty()
+                val ev = eventos.todos().filter { Respondedor.buscar(busqueda, listOf(it.item())).isNotEmpty() }
+                val ta = tareas.pendientesLista().filter { Respondedor.buscar(busqueda, listOf(it.item())).isNotEmpty() }
+                val no = notas.todas().filter { Respondedor.buscar(busqueda, listOf(it.item())).isNotEmpty() }
+                val texto = Respondedor.responder(q, ev.map { it.item() }, ta.map { it.item() }, no.map { it.item() }, hoy, ahoraMin)
+                RespuestaConsulta(ev.filter { (it.diaFin ?: it.dia) >= hoy.toEpochDay() }.take(5), ta, no.take(5), texto)
+            }
+            Intencion.PROXIMO -> {
+                val ev = eventos.enRango(hoy.toEpochDay(), hoy.plusYears(1).toEpochDay())
+                val texto = Respondedor.responder(q, ev.map { it.item() }, emptyList(), emptyList(), hoy, ahoraMin)
+                RespuestaConsulta(emptyList(), emptyList(), emptyList(), texto)
+            }
+            // Días libres u ocupados: cuentan los eventos; se listan para ver qué ocupa cada día.
+            Intencion.LIBRES, Intencion.OCUPADOS -> {
+                val ev = eventos.enRango(d1, d2)
+                RespuestaConsulta(ev, emptyList(), emptyList(), Respondedor.responder(q, ev.map { it.item() }, emptyList(), emptyList(), hoy, ahoraMin))
+            }
+            else -> {
+                val ev = if (q.eventos) eventos.enRango(d1, d2) else emptyList()
+                val ta = if (!q.tareas) emptyList() else tareas.pendientesLista().filter { t ->
+                    q.sinFecha || t.dia == null || t.dia <= d2
+                }
+                val no = if (q.notas) notas.enRango(d1, d2) else emptyList()
+                val texto = Respondedor.responder(q, ev.map { it.item() }, ta.map { it.item() }, no.map { it.item() }, hoy, ahoraMin)
+                RespuestaConsulta(ev, ta, no, texto)
+            }
         }
-        val no = if (q.notas) notas.enRango(d1, d2) else emptyList()
-        return RespuestaConsulta(ev, ta, no)
     }
 
     suspend fun marcar(t: Tarea, hecha: Boolean) =

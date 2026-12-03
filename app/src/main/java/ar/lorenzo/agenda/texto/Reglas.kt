@@ -16,7 +16,7 @@ enum class Tipo(val clave: String, val etiqueta: String) {
 object Reglas {
 
     private val PREGUNTA = Regex(
-        "^(que|cual|cuales|cuando|donde|como|tengo algo|hay algo|me queda|me quedo|decime|mostrame|contame|" +
+        "^(que|cual|cuales|cuando|cuanto|cuantos|cuanta|cuantas|para cuando|donde|como|en que|tengo algo|hay algo|me queda|me quedo|decime|mostrame|contame|" +
             "me gustaria saber|quiero saber|necesito saber|sabes)\\b|\\bque tengo\\b|\\btengo (algo|pendiente)"
     )
     private val TAREA = Regex(

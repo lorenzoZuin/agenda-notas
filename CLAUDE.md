@@ -26,7 +26,7 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 
 | Paquete | Qué hay |
 |---|---|
-| `texto/` | `DateParser` (fecha, hora, rangos desde/hasta, a.m./p.m., limpieza del texto), `Reglas` (clasificación sin IA, lugar por "en …", prefijos), `Consultas` (rango y categorías de una pregunta) y `Formato`. **Kotlin puro, sin Android**: se testea en JVM. |
+| `texto/` | `DateParser` (fecha, hora, rangos desde/hasta, a.m./p.m., limpieza del texto), `Reglas` (clasificación sin IA, lugar por "en …", prefijos), `Consultas` (rango, categorías e intención de una pregunta), `Respondedor` (respuesta en texto a consultas abiertas) y `Formato`. **Kotlin puro, sin Android**: se testea en JVM. |
 | `ia/` | `LlamaBridge` (JNI), `Motor` (descarga con DownloadManager, carga perezosa, prefijo en disco, libera la RAM a los 3 min sin uso), `Prompt` (instrucciones, gramática GBNF y lectura de la respuesta). |
 | `proc/` | `Procesador` (interpretar + guardar), `ProcesadorService` (servicio en primer plano tipo dataSync), `Resumenes` (notificaciones de las 8:00 y las 20:00 con alarmas exactas). |
 | `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v2 (`Evento.calId`, migración manual 1→2). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
@@ -54,6 +54,10 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 - **"Consulta" de la IA se revisa**: solo vale si la frase pregunta algo (signo, "qué tengo", "decime si"…)
   y no empieza con un pedido de guardar (agendá, anotá, guardá, recordame). Si no, clasifican las reglas.
   Caso real: "agenda recibida rochi el 18 de diciembre" salía como consulta. Con "agendá" + fecha es evento.
+- **Consultas abiertas con reglas, no con IA**: `Consultas` detecta la intención (días libres, días ocupados,
+  "cuándo es X", "cuántos…", "lo próximo" o listar) y `Respondedor` arma una frase exacta ("Del sábado 12 al
+  viernes 18 de diciembre tenés 3 días libres: …"). El 2B en el G72 tardaría en leer la agenda y se equivoca
+  contando días. Rangos: "del/desde el/entre el X al/y el Y", meses ("en enero", "este mes"); sin fecha, 7 días.
 - **Respaldo sin IA**: si no hay modelo, `Reglas` clasifica (29/29 en tipo y lugar en los tests).
 - **Voz**: `es-AR` no tiene paquete sin conexión; `es-US` anda bien. Por defecto: es-US, offline.
 - **Servicio en primer plano** para la IA: sin él, Android frena la app con la pantalla apagada

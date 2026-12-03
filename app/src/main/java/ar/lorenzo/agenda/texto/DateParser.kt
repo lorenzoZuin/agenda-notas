@@ -97,10 +97,24 @@ object DateParser {
         var inicioTxt: String? = null
         var finTxt: String? = null
 
-        val rangoDm = Regex("\\b(?:del|desde el) (\\d{1,2}) (?:al|hasta el) (\\d{1,2}) de $MES\\b").find(t)
-        val rangoDias = Regex("\\b(?:del|desde el) $DIA (?:al|hasta el) $DIA\\b").find(t)
+        val rangoDosMeses = Regex(
+            "\\b(?:del|desde el|entre el) (\\d{1,2}) de $MES (?:al|hasta el|y el) (\\d{1,2}) de $MES\\b"
+        ).find(t)
+        val rangoDm = Regex("\\b(?:del|desde el|entre el) (\\d{1,2}) (?:al|hasta el|y el) (\\d{1,2}) de $MES\\b").find(t)
+        val rangoDias = Regex("\\b(?:del|desde el|entre el) $DIA (?:al|hasta el|y el) $DIA\\b").find(t)
         val hastaFecha = Regex("\\bhasta el ").find(t)
         when {
+            rangoDosMeses != null -> {
+                val g = rangoDosMeses.groupValues
+                val d1 = g[1].toInt(); val m1 = MESES.getValue(g[2])
+                val d2 = g[3].toInt(); val m2 = MESES.getValue(g[4])
+                clave = "dm:$d1-$m1"; fecha = proximaFecha(hoy, d1, m1, null)
+                claveFin = "dm:$d2-$m2"
+                fechaFin = proximaFecha(hoy, d2, m2, null).let { f ->
+                    val ini = fecha
+                    if (ini != null && f != null && f.isBefore(ini)) f.plusYears(1) else f
+                }
+            }
             rangoDm != null -> {
                 val mes = MESES.getValue(rangoDm.groupValues[3])
                 val d1 = rangoDm.groupValues[1].toInt()

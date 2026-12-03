@@ -150,7 +150,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun responder(c: Captura): Pair<String, RespuestaConsulta> {
         val hoy = LocalDate.ofEpochDay(c.diaBase)
         val q = Consultas.resolver(c.texto, DateParser.parse(c.texto, hoy), hoy)
-        return q.titulo to repo.consultar(q)
+        val ahora = if (hoy == LocalDate.now()) java.time.LocalTime.now().let { it.hour * 60 + it.minute } else 0
+        return q.titulo to repo.consultar(q, hoy, ahora)
     }
 
     // ---------- Ítems ----------

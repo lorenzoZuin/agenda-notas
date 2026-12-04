@@ -63,6 +63,10 @@ import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.texto.Tipo
 import java.time.LocalDate
 import java.time.LocalTime
+import ar.lorenzo.agenda.act.EstadoActualizacion
+import ar.lorenzo.agenda.act.Actualizador
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 
 private val MARGEN = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)
 
@@ -144,6 +148,8 @@ fun PantallaAjustes(vm: AgendaViewModel) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Ajustes", style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.tinta)
+
+        SeccionActualizar(vm)
 
         Seccion("Apariencia")
         Text("Coral es el tema claro y Noche el oscuro.", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave)
@@ -248,6 +254,49 @@ fun PantallaAjustes(vm: AgendaViewModel) {
                 SelectionContainer {
                     Text(vm.diagnostico, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp, color = c.tinta)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeccionActualizar(vm: AgendaViewModel) {
+    val c = LocalColores.current
+    Seccion("Actualizar app")
+    Bloque {
+        Text("Versión instalada: build ${Actualizador.buildActual}", style = MaterialTheme.typography.titleMedium, color = c.tinta)
+        when (val e = vm.actualizacion) {
+            EstadoActualizacion.Inactivo -> Button(onClick = { vm.buscarActualizacion() }) { Text("Buscar actualización") }
+            EstadoActualizacion.Buscando -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.acento)
+                Spacer(Modifier.width(12.dp))
+                Text("Buscando en GitHub…", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave)
+            }
+            is EstadoActualizacion.AlDia -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tenés la última versión.", style = MaterialTheme.typography.bodyMedium, color = c.acento, modifier = Modifier.weight(1f))
+                TextButton(onClick = { vm.buscarActualizacion() }) { Text("Volver a buscar") }
+            }
+            is EstadoActualizacion.Disponible -> {
+                Text(
+                    "Hay una versión nueva: build ${e.v.build} (${maxOf(e.v.bytes / 1_048_576, 1)} MB).",
+                    style = MaterialTheme.typography.bodyMedium, color = c.tinta,
+                )
+                Button(onClick = { vm.descargarActualizacion(e.v) }) { Text("Actualizar") }
+            }
+            is EstadoActualizacion.Descargando -> {
+                LinearProgressIndicator(progress = { e.fraccion }, modifier = Modifier.fillMaxWidth(), color = c.acento, trackColor = c.regla)
+                Text("Descargando: ${(e.fraccion * 100).toInt()} %", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
+            }
+            is EstadoActualizacion.Lista -> {
+                Text(
+                    "Build ${e.build} descargado. Si Android te pide permitir instalar apps desde Agenda, activalo (es una sola vez), volvé y tocá Instalar.",
+                    style = MaterialTheme.typography.bodySmall, color = c.tintaSuave,
+                )
+                Button(onClick = { vm.instalarActualizacion(e) }) { Text("Instalar") }
+            }
+            is EstadoActualizacion.Error -> {
+                Text(e.mensaje, style = MaterialTheme.typography.bodySmall, color = c.alerta)
+                OutlinedButton(onClick = { vm.buscarActualizacion() }) { Text("Reintentar") }
             }
         }
     }

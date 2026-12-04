@@ -15,6 +15,10 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "dev"}"
+        // Token de GitHub de solo lectura para que Ajustes > Actualizar app baje el APK del repo privado.
+        // Lo pone CI desde el secreto AGENDA_TOKEN_LECTURA; en compilaciones locales queda vacío.
+        val token = System.getenv("AGENDA_TOKEN_LECTURA") ?: ""
+        buildConfigField("String", "TOKEN_ACTUALIZAR", "\"$token\"")
 
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
@@ -58,7 +62,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     packaging { jniLibs { useLegacyPackaging = false } }
     lint {
         abortOnError = false

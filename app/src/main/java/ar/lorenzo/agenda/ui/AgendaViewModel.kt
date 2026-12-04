@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ar.lorenzo.agenda.AgendaApp
+import ar.lorenzo.agenda.act.Actualizador
+import ar.lorenzo.agenda.act.EstadoActualizacion
+import ar.lorenzo.agenda.act.Version
 import ar.lorenzo.agenda.cal.CalendarioDisponible
 import ar.lorenzo.agenda.data.Campos
 import ar.lorenzo.agenda.data.Captura
@@ -168,6 +171,43 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     fun borrar(e: Edicion) = viewModelScope.launch {
         repo.borrar(e.tipo, e.id)
         editando = null
+    }
+
+    // ---------- Actualizar app ----------
+    var actualizacion by mutableStateOf<EstadoActualizacion>(EstadoActualizacion.Inactivo)
+        private set
+
+    fun buscarActualizacion() = viewModelScope.launch {
+        if (!Actualizador.tieneToken) {
+            actualizacion = EstadoActualizacion.Error(
+                "Esta versión se compiló sin el token de GitHub. Bajala una vez más a mano desde la release y después ya se actualiza desde acá."
+            )
+            return@launch
+        }
+        actualizacion = EstadoActualizacion.Buscando
+        actualizacion = runCatching { Actualizador.buscar() }.fold(
+            { v -> if (v.build > Actualizador.buildActual) EstadoActualizacion.Disponible(v) else EstadoActualizacion.AlDia(v.build) },
+            { EstadoActualizacion.Error(mensajeDe(it)) },
+        )
+    }
+
+    /** Baja el APK y, si Android ya permite instalar desde la app, abre el instalador. */
+    fun descargarActualizacion(v: Version) = viewModelScope.launch {
+        actualizacion = EstadoActualizacion.Descargando(0f)
+        actualizacion = runCatching {
+            Actualizador.descargar(getApplication(), v) { f -> actualizacion = EstadoActualizacion.Descargando(f) }
+        }.fold({ EstadoActualizacion.Lista(it, v.build) }, { EstadoActualizacion.Error(mensajeDe(it)) })
+        (actualizacion as? EstadoActualizacion.Lista)?.let { instalarActualizacion(it) }
+    }
+
+    fun instalarActualizacion(l: EstadoActualizacion.Lista) {
+        val ctx = getApplication<Application>()
+        if (Actualizador.puedeInstalar(ctx)) Actualizador.instalar(ctx, l.apk) else Actualizador.pedirPermisoInstalar(ctx)
+    }
+
+    private fun mensajeDe(t: Throwable) = when (t) {
+        is java.io.IOException -> "No hay conexión con GitHub. Revisá internet y reintentá."
+        else -> t.message ?: "Algo falló"
     }
 
     // ---------- Ajustes ----------

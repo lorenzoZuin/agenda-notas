@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que se comparten con otras apps: solo el APK de la actualización. -->
+<paths>
+    <cache-path name="actualizacion" path="actualizacion/" />
+</paths>

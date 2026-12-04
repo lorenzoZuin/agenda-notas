@@ -33,6 +33,9 @@ jobs:
         run: ./gradlew --no-daemon testReleaseUnitTest
 
       - name: Compilar APK release
+        env:
+          # Token de solo lectura del repo, para el botón "Actualizar app" de Ajustes.
+          AGENDA_TOKEN_LECTURA: ${{ secrets.AGENDA_TOKEN_LECTURA }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Renombrar APK

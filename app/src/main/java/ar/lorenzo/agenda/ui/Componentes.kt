@@ -140,7 +140,7 @@ fun BarraCaptura(vm: AgendaViewModel, pedirMicrofono: (() -> Unit) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(
-                    Triple(Tipo.EVENTO, c.destacadoSuave, c.tinta),
+                    Triple(Tipo.EVENTO, c.bloqueEventos, c.tinta),
                     Triple(Tipo.TAREA, c.bloqueTareas, c.tinta),
                     Triple(Tipo.NOTA, c.bloqueNotas, c.tinta),
                 ).forEach { (t, fondo, tinta) ->

@@ -26,10 +26,15 @@ import ar.lorenzo.agenda.R
 
 /*
  * Identidad "Bento": la pantalla se arma con bloques de color de esquinas redondeadas, sin bordes
- * ni sombras. Dos temas:
- *  - Coral (claro): fondo crema, bloques blancos, la fecha en coral, pendientes en amarillo y notas en celeste.
- *  - Noche (oscuro): fondo casi negro, bloques grafito, la fecha en violeta, pendientes en verde y notas en bordó.
- * El acento (micrófono, lo próximo, la pestaña activa) es rojo ladrillo en Coral y lavanda en Noche.
+ * ni sombras. Cada tema sale de un solo tono y sus vecinos en el círculo cromático (esquema análogo),
+ * medidos en OKLCH para que los bloques de color tengan la misma luminosidad y saturación:
+ *  - Coral (claro): todo cálido alrededor del coral (36°). Neutros crema teñidos de coral,
+ *    pendientes en arena (72°), notas en rosa (355°) y eventos en durazno (36°).
+ *  - Noche (oscuro): todo alrededor del violeta (286°). Neutros grafito teñidos de violeta,
+ *    pendientes en índigo (262°), notas en ciruela (318°) y eventos en violeta (286°).
+ * El único color fuerte es el del tono base (la fecha, el micrófono, lo próximo); el resto son
+ * bloques suaves. La alerta es el único tono de afuera de la familia, para que se note.
+ * Contraste (WCAG): la tinta pasa 12:1 sobre cualquier bloque y la tinta suave, 5:1.
  */
 
 @Immutable
@@ -50,7 +55,10 @@ data class Colores(
     /** El bloque de la fecha y los eventos en la franja del día. */
     val destacado: Color,
     val sobreDestacado: Color,
+    /** Texto secundario sobre el destacado. */
     val destacadoSuave: Color,
+    /** Bloques suaves de cada tipo: misma luminosidad, tonos vecinos. */
+    val bloqueEventos: Color,
     val bloqueTareas: Color,
     val bloqueNotas: Color,
     /** Barritas de color de los eventos, alternadas. */
@@ -61,42 +69,44 @@ data class Colores(
 
 val ColoresCoral = Colores(
     oscuro = false,
-    fondo = Color(0xFFF4F1EC),
+    fondo = Color(0xFFF6F1ED),
     bloque = Color(0xFFFFFFFF),
     tinta = Color(0xFF1B1B1B),
-    tintaSuave = Color(0xFF615D57),
-    regla = Color(0xFFE6E1D9),
+    tintaSuave = Color(0xFF655B56),
+    regla = Color(0xFFE8DFD9),
     acento = Color(0xFFC2421F),
-    acentoSuave = Color(0xFFFBE3DA),
+    acentoSuave = Color(0xFFFEE0D8),
     sobreAcento = Color(0xFFFFFFFF),
     destacado = Color(0xFFF2643F),
     sobreDestacado = Color(0xFF1B1B1B),
-    destacadoSuave = Color(0xFF3A1A10),
-    bloqueTareas = Color(0xFFFBE38E),
-    bloqueNotas = Color(0xFFC9E4F5),
-    barra1 = Color(0xFFC9E4F5),
-    barra2 = Color(0xFFFBE38E),
-    alerta = Color(0xFFA3341C),
+    destacadoSuave = Color(0xFF4E2116),
+    bloqueEventos = Color(0xFFFDD8CD),
+    bloqueTareas = Color(0xFFFEDFB9),
+    bloqueNotas = Color(0xFFFCD3E1),
+    barra1 = Color(0xFFF18B70),
+    barra2 = Color(0xFFF7BF77),
+    alerta = Color(0xFFAC3225),
 )
 
 val ColoresNoche = Colores(
     oscuro = true,
-    fondo = Color(0xFF0E0F13),
-    bloque = Color(0xFF1A1C23),
-    tinta = Color(0xFFEDEEF3),
-    tintaSuave = Color(0xFF9A9FB0),
-    regla = Color(0xFF2A2D37),
+    fondo = Color(0xFF0E0D14),
+    bloque = Color(0xFF181822),
+    tinta = Color(0xFFEEEEF5),
+    tintaSuave = Color(0xFFA5A5BD),
+    regla = Color(0xFF292837),
     acento = Color(0xFFB3A6FF),
-    acentoSuave = Color(0xFF2C2650),
-    sobreAcento = Color(0xFF0E0F13),
+    acentoSuave = Color(0xFF2B2751),
+    sobreAcento = Color(0xFF0E0D14),
     destacado = Color(0xFF7C5CFF),
     sobreDestacado = Color(0xFFFFFFFF),
-    destacadoSuave = Color(0xFFE2DAFF),
-    bloqueTareas = Color(0xFF1F3B33),
-    bloqueNotas = Color(0xFF3F2436),
-    barra1 = Color(0xFF4B3FA8),
-    barra2 = Color(0xFF2F6B59),
-    alerta = Color(0xFFFF9C8A),
+    destacadoSuave = Color(0xFFECECFF),
+    bloqueEventos = Color(0xFF2B2751),
+    bloqueTareas = Color(0xFF1A2B49),
+    bloqueNotas = Color(0xFF38213F),
+    barra1 = Color(0xFF8072E6),
+    barra2 = Color(0xFFB170BB),
+    alerta = Color(0xFFF89996),
 )
 
 val LocalColores = staticCompositionLocalOf { ColoresCoral }

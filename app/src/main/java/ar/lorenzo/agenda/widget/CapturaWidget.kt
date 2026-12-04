@@ -58,7 +58,7 @@ class CapturaWidget : GlanceAppWidget() {
             // Con lugar alcanza para ícono y nombre; en un widget angosto quedan solo los íconos.
             val conTexto = LocalSize.current.width >= ANCHO_CON_TEXTO
             Row(
-                GlanceModifier.fillMaxWidth().height(48.dp).background(p.regla).cornerRadius(24.dp).padding(5.dp),
+                GlanceModifier.fillMaxWidth().height(48.dp).background(p.fondo).cornerRadius(24.dp).padding(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BOTONES.forEachIndexed { i, b ->
@@ -106,15 +106,18 @@ class CapturaWidget : GlanceAppWidget() {
         private val BOTONES = listOf(
             BotonCaptura("Dictar", R.drawable.ic_mic_widget, MainActivity.ACCION_DICTAR, { it.destacado }),
             BotonCaptura("Escribir", R.drawable.ic_editar_widget, MainActivity.ACCION_ESCRIBIR, { it.bloque }),
-            BotonCaptura("Tarea", R.drawable.ic_tarea_widget, MainActivity.ACCION_TAREA, { it.tareas }),
-            BotonCaptura("Nota", R.drawable.ic_nota_widget, MainActivity.ACCION_NOTA, { it.notas }),
+            BotonCaptura("Tarea", R.drawable.ic_tarea_widget, MainActivity.ACCION_TAREA, { it.bloque }),
+            BotonCaptura("Nota", R.drawable.ic_nota_widget, MainActivity.ACCION_NOTA, { it.bloque }),
         )
 
         suspend fun actualizar(context: Context) = CapturaWidget().updateAll(context)
     }
 }
 
-/** Botón del widget; el fondo es un rol de la paleta (Dictar en el color de la fecha, Tarea y Nota en los de sus bloques). */
+/**
+ * Botón del widget; el fondo es un rol de la paleta. Un solo color fuerte (Dictar, en el color de la
+ * fecha) y los demás en bloque neutro: cuatro colores distintos en una barra chica se peleaban.
+ */
 private class BotonCaptura(val texto: String, val icono: Int, val accion: String, val fondo: (PaletaWidget) -> ColorProvider)
 
 class CapturaWidgetReceiver : GlanceAppWidgetReceiver() {

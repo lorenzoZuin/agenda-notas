@@ -80,10 +80,18 @@ Estilo **Bento**: la pantalla se arma con bloques de color de esquinas redondead
 bordes ni sombras. Lorenzo lo eligió entre varias propuestas (lienzo "Agenda: 5 direcciones de diseño").
 Dos temas, que se eligen en Ajustes > Apariencia (Claro, Oscuro o Según el teléfono; por defecto, el teléfono):
 
-- **Coral** (claro), Space Grotesk: fondo `#F4F1EC`, bloques blancos, tinta `#1B1B1B`, fecha en coral
-  `#F2643F`, acento rojo ladrillo `#C2421F`, pendientes en amarillo `#FBE38E` y notas en celeste `#C9E4F5`.
-- **Noche** (oscuro), Sora: fondo `#0E0F13`, bloques `#1A1C23`, tinta `#EDEEF3`, fecha en violeta
-  `#7C5CFF`, acento lavanda `#B3A6FF`, pendientes en verde `#1F3B33` y notas en bordó `#3F2436`.
+Cada tema sale de **un solo tono y sus vecinos** (esquema análogo), con los bloques de color a la misma
+luminosidad y saturación medidas en OKLCH. Un solo color fuerte por tema; la alerta es el único tono de
+afuera de la familia. Contraste: tinta 12:1 sobre cualquier bloque, tinta suave 5:1.
+
+- **Coral** (claro), Space Grotesk, base coral 36°: fondo crema `#F6F1ED`, bloques blancos, tinta `#1B1B1B`,
+  fecha en coral `#F2643F`, acento rojo ladrillo `#C2421F`, eventos en durazno `#FDD8CD`, pendientes en
+  arena `#FEDFB9` y notas en rosa `#FCD3E1`.
+- **Noche** (oscuro), Sora, base violeta 286°: fondo `#0E0D14`, bloques `#181822` (grafito teñido de violeta),
+  tinta `#EEEEF5`, fecha en violeta `#7C5CFF`, acento lavanda `#B3A6FF`, eventos en violeta `#2B2751`,
+  pendientes en índigo `#1A2B49` y notas en ciruela `#38213F`.
+- Antes Noche mezclaba violeta, verde y bordó, y Coral, coral con amarillo y celeste: no pegaban (dic 2026).
+- Widget de captura: solo "Dictar" va en color (el destacado); Escribir, Tarea y Nota, en bloque neutro.
 
 **Logo** "hoja que escucha": hoja de calendario negra `#1B1B1B` con un micrófono coral, sobre fondo coral
 `#F2643F` (`ic_launcher_fg`, con versión de un color para íconos temáticos y notificaciones).

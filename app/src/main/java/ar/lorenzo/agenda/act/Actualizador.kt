@@ -21,8 +21,9 @@ data class Version(val build: Int, val assetId: Long, val bytes: Long)
  * busca la versión, baja el APK y abre el instalador de Android (que pide confirmar).
  *
  * El número de build sale del título de la release ("Agenda (build 57)"), que es el mismo
- * `GITHUB_RUN_NUMBER` que CI usa como `versionCode`. Para leer el repo privado se usa un token
- * de solo lectura que CI mete en `BuildConfig.TOKEN_ACTUALIZAR` desde el secreto `AGENDA_TOKEN_LECTURA`.
+ * `GITHUB_RUN_NUMBER` que CI usa como `versionCode`. Con el repo público no hace falta token
+ * (la API deja 60 consultas por hora sin autenticar). Si el repo vuelve a ser privado, CI puede meter
+ * un token de solo lectura en `BuildConfig.TOKEN_ACTUALIZAR` desde el secreto `AGENDA_TOKEN_LECTURA`.
  */
 object Actualizador {
     private const val API = "https://api.github.com/repos/lorenzoZuin/agenda-notas"
@@ -38,7 +39,7 @@ object Actualizador {
             instanceFollowRedirects = false
             setRequestProperty("Accept", accept)
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            if (conToken) setRequestProperty("Authorization", "Bearer ${BuildConfig.TOKEN_ACTUALIZAR}")
+            if (conToken && tieneToken) setRequestProperty("Authorization", "Bearer ${BuildConfig.TOKEN_ACTUALIZAR}")
         }
 
     /** La última versión publicada. Tira una excepción con un mensaje legible si algo falla. */
@@ -48,7 +49,7 @@ object Actualizador {
             when (con.responseCode) {
                 200 -> {}
                 401, 403 -> error("GitHub no aceptó el token (puede haber vencido)")
-                404 -> error("No encontré la release (o el token no ve el repo)")
+                404 -> error("No encontré la release. Si el repo es privado, hace falta el token de GitHub.")
                 else -> error("GitHub respondió ${con.responseCode}")
             }
             val json = JSONObject(con.inputStream.bufferedReader().use { it.readText() })

@@ -68,10 +68,10 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
   calendario elegido del teléfono y Android lo sincroniza con la cuenta, sin OAuth. Sin hora = todo el
   día (UTC, de medianoche a medianoche); sin fin = 1 hora. Si el evento ya no existe en el calendario
   (lo borraron allá) o se cambió de calendario, se vuelve a crear. Lo editado en Google no vuelve.
-- **Actualizar desde la app** con un token de GitHub de solo lectura (fine-grained, solo este repo,
-  Contents: Read) guardado como secreto de Actions `AGENDA_TOKEN_LECTURA`; CI lo mete en
-  `BuildConfig.TOKEN_ACTUALIZAR`. Queda dentro del APK, pero el APK solo se baja del repo privado. Sin el
-  secreto, el botón avisa que falta el token. Android pide una vez permitir "Instalar apps desconocidas".
+- **Actualizar desde la app**: el repo es público, así que la API de GitHub se consulta sin token (60
+  pedidos por hora). Si vuelve a ser privado, se crea un token de solo lectura como secreto de Actions
+  `AGENDA_TOKEN_LECTURA` y CI lo mete en `BuildConfig.TOKEN_ACTUALIZAR`. Android pide una vez permitir
+  "Instalar apps desconocidas".
 - Si el día de la semana no coincide con la fecha ("jueves 8 de diciembre" y era martes) se avisa en la tarjeta.
 
 ## Identidad visual (ver `ui/Tema.kt`)

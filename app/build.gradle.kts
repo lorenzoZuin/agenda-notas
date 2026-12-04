@@ -15,8 +15,8 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "dev"}"
-        // Token de GitHub de solo lectura para que Ajustes > Actualizar app baje el APK del repo privado.
-        // Lo pone CI desde el secreto AGENDA_TOKEN_LECTURA; en compilaciones locales queda vacío.
+        // Token de GitHub de solo lectura, opcional: solo hace falta si el repo es privado.
+        // Lo pone CI desde el secreto AGENDA_TOKEN_LECTURA; si no existe, queda vacío.
         val token = System.getenv("AGENDA_TOKEN_LECTURA") ?: ""
         buildConfigField("String", "TOKEN_ACTUALIZAR", "\"$token\"")
 

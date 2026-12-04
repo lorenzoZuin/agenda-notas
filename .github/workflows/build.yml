@@ -34,7 +34,7 @@ jobs:
 
       - name: Compilar APK release
         env:
-          # Token de solo lectura del repo, para el botón "Actualizar app" de Ajustes.
+          # Opcional: token de solo lectura, solo si el repo es privado (botón "Actualizar app").
           AGENDA_TOKEN_LECTURA: ${{ secrets.AGENDA_TOKEN_LECTURA }}
         run: ./gradlew --no-daemon assembleRelease
 

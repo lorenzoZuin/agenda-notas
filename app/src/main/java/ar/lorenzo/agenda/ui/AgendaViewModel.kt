@@ -178,12 +178,6 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         private set
 
     fun buscarActualizacion() = viewModelScope.launch {
-        if (!Actualizador.tieneToken) {
-            actualizacion = EstadoActualizacion.Error(
-                "Esta versión se compiló sin el token de GitHub. Bajala una vez más a mano desde la release y después ya se actualiza desde acá."
-            )
-            return@launch
-        }
         actualizacion = EstadoActualizacion.Buscando
         actualizacion = runCatching { Actualizador.buscar() }.fold(
             { v -> if (v.build > Actualizador.buildActual) EstadoActualizacion.Disponible(v) else EstadoActualizacion.AlDia(v.build) },

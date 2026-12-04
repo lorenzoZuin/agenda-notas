@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget compacto con lo que queda del día. 110dp = 2 filas; se puede achicar a 1 o agrandar.
+<!-- Widget del día en bloques (agenda, pendientes y notas). Arranca en 4×2; se puede achicar o agrandar.
      Se actualiza al cambiar tareas o eventos y, por si pasa la hora o el día, cada 30 minutos. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_pendientes_desc"
     android:initialLayout="@layout/glance_default_loading_layout"
-    android:minWidth="180dp"
+    android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="140dp"
     android:minResizeHeight="60dp"
-    android:targetCellWidth="3"
+    android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"

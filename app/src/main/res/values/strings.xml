@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Agenda</string>
     <string name="widget_desc">Dictá, escribí o agregá directo una tarea o una nota</string>
-    <string name="widget_pendientes_desc">Lo que te queda hoy: eventos y tareas pendientes</string>
+    <string name="widget_pendientes_desc">Tu día en bloques: agenda, pendientes y notas</string>
 </resources>

@@ -3,7 +3,7 @@ package ar.lorenzo.agenda.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -11,7 +11,9 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -25,7 +27,6 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -42,144 +43,296 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import ar.lorenzo.agenda.R
 import ar.lorenzo.agenda.app
-import ar.lorenzo.agenda.data.Evento
-import ar.lorenzo.agenda.data.Tarea
 import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.ui.MainActivity
 import ar.lorenzo.agenda.ui.tramo
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 
-/** Colores de los temas Coral (día) y Noche (noche); siguen el modo del teléfono. */
-private object C {
-    val fondo = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1A1C23))
-    val tinta = ColorProvider(day = Color(0xFF1B1B1B), night = Color(0xFFEDEEF3))
-    val suave = ColorProvider(day = Color(0xFF615D57), night = Color(0xFF9A9FB0))
-    val acento = ColorProvider(day = Color(0xFFC2421F), night = Color(0xFFB3A6FF))
-    val alerta = ColorProvider(day = Color(0xFFA3341C), night = Color(0xFFFF9C8A))
-}
+// Medidas del mosaico.
+private val MARGEN = 8.dp
+private val SEPARACION = 6.dp
+private val ALTO_CABECERA = 26.dp
+private val PAD_H = 12.dp
+private val PAD_V = 9.dp
+private val ALTO_TITULO = 20.dp
+private val ALTO_FILA = 20.dp
+private val ALTO_FILA_DOBLE = 34.dp
+private val ANCHO_HORA = 42.dp
 
-private val ALTO_FILA = 24.dp
-private val ALTO_CABECERA = 24.dp
-private val MARGEN_V = 10.dp
+/** Glance admite hasta 10 hijos por columna: título + 8 filas + "y N más" como máximo. */
+private const val MAX_FILAS = 8
 
-/** Una fila del widget: un evento que todavía no terminó o una tarea pendiente. */
-private sealed interface Item {
-    data class Ev(val e: Evento, val hora: String) : Item
-    data class Ta(val t: Tarea, val vencida: Boolean) : Item
-}
+private enum class Clase { AGENDA, TAREAS, NOTAS }
 
-/** Widget compacto con lo que queda del día: eventos que faltan y tareas pendientes. */
+/** Una línea de un bloque. [detalle] (el lugar) va abajo, más chico, si sobra lugar. */
+private class Fila(
+    val texto: String,
+    val hora: String? = null,
+    val horaFuerte: Boolean = false,
+    val detalle: String? = null,
+    val etiqueta: String? = null,
+    val tareaId: Long? = null,
+)
+
+private class Seccion(val clase: Clase, val titulo: String, val filas: List<Fila>)
+
+/**
+ * Widget "Tu día" en bloques Bento: agenda, pendientes y notas. Solo aparecen los bloques que tienen
+ * algo y se reparten el lugar según cuántas cosas tiene cada uno: con tres, el más cargado es un
+ * rectángulo a lo ancho y los otros dos van abajo; con dos, lado a lado (o uno arriba del otro si el
+ * widget es alto).
+ */
 class PendientesWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repo = context.app.repo
         val hoy = LocalDate.now()
+        val d = hoy.toEpochDay()
         val ahora = LocalTime.now().let { it.hour * 60 + it.minute }
-        val eventos = repo.eventos.enRango(hoy.toEpochDay(), hoy.toEpochDay()).mapNotNull { e ->
+
+        // Agenda: lo que falta de hoy; si no queda nada, lo de mañana.
+        val deHoy = repo.eventos.enRango(d, d).mapNotNull { e ->
             val t = tramo(e, hoy)
-            when {
-                t == null -> Item.Ev(e, "Hoy")
-                t.second <= ahora -> null
-                t.first == 0 && e.dia < hoy.toEpochDay() -> Item.Ev(e, "Sigue")
-                else -> Item.Ev(e, Formato.hora(t.first) ?: "")
+            val hora = when {
+                t == null -> "Hoy"
+                t.second <= ahora -> return@mapNotNull null
+                t.first <= ahora -> "Ahora"
+                else -> Formato.hora(t.first) ?: ""
             }
+            e to hora
         }
-        val tareas = repo.tareas.pendientesLista()
-            .filter { it.dia == null || it.dia <= hoy.toEpochDay() }
-            .map { Item.Ta(it, it.dia != null && it.dia < hoy.toEpochDay()) }
-        val items = eventos + tareas
-        val titulo = "${Formato.nombreDia(hoy.dayOfWeek).take(3)} ${hoy.dayOfMonth}"
-        provideContent { Contenido(context, titulo, items) }
+        val agenda = if (deHoy.isNotEmpty()) {
+            Seccion(Clase.AGENDA, "Agenda", deHoy.mapIndexed { i, (e, hora) ->
+                Fila(e.titulo, hora = hora, horaFuerte = i == 0, detalle = e.lugar)
+            })
+        } else {
+            val manana = hoy.plusDays(1)
+            val filas = repo.eventos.enRango(d + 1, d + 1).mapIndexed { i, e ->
+                val hora = when {
+                    e.dia < d + 1 -> "Sigue"
+                    e.horaMin == null -> "Día"
+                    else -> Formato.hora(tramo(e, manana)?.first) ?: ""
+                }
+                Fila(e.titulo, hora = hora, horaFuerte = i == 0, detalle = e.lugar)
+            }
+            Seccion(Clase.AGENDA, "Mañana", filas)
+        }
+        val tareas = Seccion(
+            Clase.TAREAS, "Pendientes",
+            repo.tareas.pendientesLista()
+                .filter { it.dia == null || it.dia <= d }
+                .map { Fila(it.texto, detalle = it.lugar, etiqueta = if (it.dia != null && it.dia < d) "vencida" else null, tareaId = it.id) },
+        )
+        // Las notas de hoy, la más nueva primero.
+        val notas = Seccion(Clase.NOTAS, "Notas", repo.notas.enRango(d, d).reversed().map { Fila(it.texto, detalle = it.lugar) })
+
+        val secciones = listOf(agenda, tareas, notas).filter { it.filas.isNotEmpty() }
+        val paleta = PaletaWidget.de(context)
+        val mes = hoy.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("es"))
+        val fecha = "${Formato.nombreDia(hoy.dayOfWeek)}, $mes"
+        provideContent { Contenido(context, paleta, hoy.dayOfMonth, fecha, secciones) }
     }
 
     @Composable
-    private fun Contenido(context: Context, titulo: String, items: List<Item>) {
+    private fun Contenido(context: Context, p: PaletaWidget, numero: Int, fecha: String, secciones: List<Seccion>) {
         val abrir = actionStartActivity(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
-        // Cuántas filas entran en el tamaño actual; si no entran todas, la última dice cuántas faltan.
-        val entran = ((LocalSize.current.height - MARGEN_V * 2 - ALTO_CABECERA).value / ALTO_FILA.value).toInt().coerceAtLeast(1)
-        val visibles = if (items.size > entran) items.take(entran - 1) else items
-        val faltan = items.size - visibles.size
+        val tam = LocalSize.current
+        val ancho = tam.width - MARGEN * 2
+        val alto = tam.height - MARGEN * 2 - ALTO_CABECERA - SEPARACION
 
-        Column(
-            GlanceModifier.fillMaxSize().background(C.fondo).cornerRadius(20.dp)
-                .padding(horizontal = 14.dp, vertical = MARGEN_V),
-        ) {
+        Column(GlanceModifier.fillMaxSize().background(p.fondo).cornerRadius(22.dp).padding(MARGEN)) {
             Row(
-                GlanceModifier.fillMaxWidth().height(ALTO_CABECERA).clickable(abrir),
+                GlanceModifier.fillMaxWidth().height(ALTO_CABECERA).padding(horizontal = 4.dp).clickable(abrir),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Hoy", style = TextStyle(color = C.tinta, fontSize = 14.sp, fontWeight = FontWeight.Bold))
-                Spacer(GlanceModifier.width(6.dp))
-                Text(titulo, style = TextStyle(color = C.suave, fontSize = 13.sp), modifier = GlanceModifier.defaultWeight())
-                if (items.isNotEmpty()) {
-                    Text("${items.size}", style = TextStyle(color = C.acento, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                Text("$numero", style = TextStyle(color = p.destacado, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+                Spacer(GlanceModifier.width(8.dp))
+                Text(fecha, maxLines = 1, style = TextStyle(color = p.tinta, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+            }
+            Spacer(GlanceModifier.height(SEPARACION))
+            Mosaico(p, secciones, ancho, alto, abrir)
+        }
+    }
+
+    @Composable
+    private fun Mosaico(p: PaletaWidget, s: List<Seccion>, w: Dp, h: Dp, abrir: Action) {
+        when (s.size) {
+            0 -> Vacio(p, w, h, abrir)
+            1 -> Bloque(p, s[0], w, h, abrir)
+            2 -> {
+                val (a, b) = s
+                if (w >= h * 0.9f) {
+                    val wa = parte(w - SEPARACION, peso(a), peso(b))
+                    Row {
+                        Bloque(p, a, wa, h, abrir)
+                        Spacer(GlanceModifier.width(SEPARACION))
+                        Bloque(p, b, w - SEPARACION - wa, h, abrir)
+                    }
+                } else {
+                    val ha = parte(h - SEPARACION, peso(a), peso(b))
+                    Column {
+                        Bloque(p, a, w, ha, abrir)
+                        Spacer(GlanceModifier.height(SEPARACION))
+                        Bloque(p, b, w, h - SEPARACION - ha, abrir)
+                    }
                 }
             }
-            if (items.isEmpty()) {
-                Box(GlanceModifier.fillMaxSize().clickable(abrir), contentAlignment = Alignment.CenterStart) {
-                    Text("Nada pendiente por hoy", style = TextStyle(color = C.suave, fontSize = 13.sp))
-                }
-            }
-            visibles.forEach { item ->
-                when (item) {
-                    is Item.Ev -> FilaEvento(item, abrir)
-                    is Item.Ta -> FilaTarea(item, abrir)
-                }
-            }
-            if (faltan > 0) {
-                Row(GlanceModifier.fillMaxWidth().height(ALTO_FILA).clickable(abrir), verticalAlignment = Alignment.CenterVertically) {
-                    Text("y $faltan más", style = TextStyle(color = C.suave, fontSize = 12.sp))
+            else -> {
+                when {
+                    // Muy ancho: tres columnas.
+                    w >= h * 2.2f -> {
+                        val anchos = repartir(w - SEPARACION * 2, s.map { peso(it) })
+                        Row {
+                            s.forEachIndexed { i, sec ->
+                                if (i > 0) Spacer(GlanceModifier.width(SEPARACION))
+                                Bloque(p, sec, anchos[i], h, abrir)
+                            }
+                        }
+                    }
+                    // Muy alto: tres filas.
+                    h >= w * 1.6f -> {
+                        val altos = repartir(h - SEPARACION * 2, s.map { peso(it) })
+                        Column {
+                            s.forEachIndexed { i, sec ->
+                                if (i > 0) Spacer(GlanceModifier.height(SEPARACION))
+                                Bloque(p, sec, w, altos[i], abrir)
+                            }
+                        }
+                    }
+                    // Lo normal: el más cargado a lo ancho y los otros dos abajo, lado a lado.
+                    else -> {
+                        val grande = s.maxBy { peso(it) }
+                        val (o1, o2) = s - grande
+                        val hArriba = parte(h - SEPARACION, peso(grande), maxOf(peso(o1), peso(o2)), minimo = 0.4f)
+                        val hAbajo = h - SEPARACION - hArriba
+                        val w1 = parte(w - SEPARACION, peso(o1), peso(o2))
+                        Column {
+                            Bloque(p, grande, w, hArriba, abrir)
+                            Spacer(GlanceModifier.height(SEPARACION))
+                            Row {
+                                Bloque(p, o1, w1, hAbajo, abrir)
+                                Spacer(GlanceModifier.width(SEPARACION))
+                                Bloque(p, o2, w - SEPARACION - w1, hAbajo, abrir)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
     @Composable
-    private fun FilaEvento(item: Item.Ev, abrir: androidx.glance.action.Action) {
-        Row(GlanceModifier.fillMaxWidth().height(ALTO_FILA).clickable(abrir), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.hora, maxLines = 1,
-                style = TextStyle(color = C.acento, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                modifier = GlanceModifier.width(44.dp),
-            )
-            Text(item.e.titulo, maxLines = 1, style = TextStyle(color = C.tinta, fontSize = 13.sp), modifier = GlanceModifier.defaultWeight())
+    private fun Vacio(p: PaletaWidget, w: Dp, h: Dp, abrir: Action) {
+        Column(
+            GlanceModifier.size(w, h).background(p.bloque).cornerRadius(16.dp).padding(horizontal = PAD_H, vertical = PAD_V).clickable(abrir),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Nada pendiente", style = TextStyle(color = p.tinta, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+            Text("Ni eventos, ni tareas, ni notas por hoy", maxLines = 2, style = TextStyle(color = p.suave, fontSize = 12.sp))
         }
     }
 
     @Composable
-    private fun FilaTarea(item: Item.Ta, abrir: androidx.glance.action.Action) {
-        Row(GlanceModifier.fillMaxWidth().height(ALTO_FILA), verticalAlignment = Alignment.CenterVertically) {
-            // El círculo marca la tarea como hecha sin abrir la app.
-            Box(
-                GlanceModifier.width(44.dp).height(ALTO_FILA)
-                    .clickable(actionRunCallback<CompletarTarea>(actionParametersOf(CompletarTarea.ID to item.t.id))),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Image(
-                    ImageProvider(R.drawable.ic_circulo_widget), contentDescription = "Marcar como hecha",
-                    modifier = GlanceModifier.size(16.dp), colorFilter = ColorFilter.tint(C.tinta),
+    private fun Bloque(p: PaletaWidget, s: Seccion, w: Dp, h: Dp, abrir: Action) {
+        val fondo = when (s.clase) {
+            Clase.AGENDA -> p.bloque
+            Clase.TAREAS -> p.tareas
+            Clase.NOTAS -> p.notas
+        }
+        val disponible = h - PAD_V * 2 - ALTO_TITULO
+        // Con lugar de sobra cada fila muestra también el lugar; si no, una línea por fila.
+        val altoDoble = s.filas.sumOf { (if (it.detalle != null) ALTO_FILA_DOBLE else ALTO_FILA).value.toDouble() }
+        val detallado = s.filas.size <= MAX_FILAS && altoDoble <= disponible.value
+        val entran = if (detallado) s.filas.size
+        else (disponible.value / ALTO_FILA.value).toInt().coerceIn(0, MAX_FILAS)
+        val visibles = if (s.filas.size > entran) s.filas.take((entran - 1).coerceAtLeast(0)) else s.filas
+        val faltan = s.filas.size - visibles.size
+
+        Column(
+            GlanceModifier.size(w, h).background(fondo).cornerRadius(16.dp)
+                .padding(horizontal = PAD_H, vertical = PAD_V).clickable(abrir),
+        ) {
+            Row(GlanceModifier.fillMaxWidth().height(ALTO_TITULO), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    s.titulo, maxLines = 1,
+                    style = TextStyle(color = p.tinta, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                    modifier = GlanceModifier.defaultWeight(),
                 )
+                Text("${s.filas.size}", style = TextStyle(color = p.suave, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             }
-            Text(
-                item.t.texto, maxLines = 1,
-                style = TextStyle(color = C.tinta, fontSize = 13.sp),
-                modifier = GlanceModifier.defaultWeight().clickable(abrir),
-            )
-            if (item.vencida) {
+            visibles.forEach { f -> FilaBloque(p, s.clase, f, detallado && f.detalle != null, abrir) }
+            if (faltan > 0 && entran > 0) {
+                Row(GlanceModifier.fillMaxWidth().height(ALTO_FILA), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (visibles.isEmpty()) "$faltan en total" else "y $faltan más", style = TextStyle(color = p.suave, fontSize = 12.sp))
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun FilaBloque(p: PaletaWidget, clase: Clase, f: Fila, conDetalle: Boolean, abrir: Action) {
+        Row(
+            GlanceModifier.fillMaxWidth().height(if (conDetalle) ALTO_FILA_DOBLE else ALTO_FILA),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            when (clase) {
+                Clase.AGENDA -> Text(
+                    f.hora ?: "", maxLines = 1,
+                    style = TextStyle(color = if (f.horaFuerte) p.acento else p.suave, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    modifier = GlanceModifier.width(ANCHO_HORA),
+                )
+                // El círculo marca la tarea como hecha sin abrir la app.
+                Clase.TAREAS -> Box(
+                    GlanceModifier.width(24.dp).height(ALTO_FILA)
+                        .clickable(actionRunCallback<CompletarTarea>(actionParametersOf(CompletarTarea.ID to (f.tareaId ?: 0L)))),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Image(
+                        ImageProvider(iconoBitmap(LocalContext.current, R.drawable.ic_circulo_widget, 16)),
+                        contentDescription = "Marcar como hecha",
+                        modifier = GlanceModifier.size(15.dp), colorFilter = ColorFilter.tint(p.tinta),
+                    )
+                }
+                Clase.NOTAS -> {
+                    Box(GlanceModifier.size(5.dp).background(p.tinta).cornerRadius(3.dp)) {}
+                    Spacer(GlanceModifier.width(9.dp))
+                }
+            }
+            Column(GlanceModifier.defaultWeight().clickable(abrir)) {
+                Text(f.texto, maxLines = 1, style = TextStyle(color = p.tinta, fontSize = 13.sp))
+                if (conDetalle) Text(f.detalle ?: "", maxLines = 1, style = TextStyle(color = p.suave, fontSize = 11.sp))
+            }
+            f.etiqueta?.let {
                 Spacer(GlanceModifier.width(6.dp))
-                Text("vencida", style = TextStyle(color = C.alerta, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                Text(it, maxLines = 1, style = TextStyle(color = p.alerta, fontSize = 11.sp, fontWeight = FontWeight.Bold))
             }
         }
     }
 
     companion object {
-        /** Redibuja todos los widgets de pendientes (al cambiar tareas o eventos). */
+        /** Redibuja todos los widgets del día (al cambiar tareas, eventos, notas o el tema). */
         suspend fun actualizar(context: Context) = PendientesWidget().updateAll(context)
     }
+}
+
+/** Peso de un bloque: cuántas filas tiene (con un piso, para que uno de 1 no quede mínimo). */
+private fun peso(s: Seccion) = s.filas.size.coerceAtLeast(1)
+
+/** La parte de [total] que le toca al primero de dos, entre [minimo] y 1 − [minimo]. */
+private fun parte(total: Dp, a: Int, b: Int, minimo: Float = 0.35f): Dp =
+    total * (a.toFloat() / (a + b)).coerceIn(minimo, 1 - minimo)
+
+/** Reparte [total] entre varios según su peso, con un piso del 22 % para cada uno. */
+private fun repartir(total: Dp, pesos: List<Int>): List<Dp> {
+    val suma = pesos.sum().toFloat()
+    val crudos = pesos.map { maxOf(it / suma, 0.22f) }
+    val norm = crudos.sum()
+    return crudos.map { total * (it / norm) }
 }
 
 /** Marca la tarea como hecha desde el widget. */

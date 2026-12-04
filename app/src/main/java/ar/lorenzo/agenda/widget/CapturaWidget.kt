@@ -4,11 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -46,7 +44,8 @@ class CapturaWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent { Contenido(context) }
+        val paleta = PaletaWidget.de(context)
+        provideContent { Contenido(context, paleta) }
     }
 
     /**
@@ -54,24 +53,27 @@ class CapturaWidget : GlanceAppWidget() {
      * como los widgets de búsqueda.
      */
     @Composable
-    private fun Contenido(context: Context) {
+    private fun Contenido(context: Context, p: PaletaWidget) {
         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // Con lugar alcanza para ícono y nombre; en un widget angosto quedan solo los íconos.
             val conTexto = LocalSize.current.width >= ANCHO_CON_TEXTO
             Row(
-                GlanceModifier.fillMaxWidth().height(48.dp).background(Color(0xFFE9E5DE)).cornerRadius(24.dp).padding(5.dp),
+                GlanceModifier.fillMaxWidth().height(48.dp).background(p.regla).cornerRadius(24.dp).padding(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BOTONES.forEachIndexed { i, b ->
                     if (i > 0) Spacer(GlanceModifier.width(5.dp))
-                    Boton(context, b, conTexto, GlanceModifier.defaultWeight())
+                    Boton(context, p, b, conTexto, GlanceModifier.defaultWeight())
                 }
             }
         }
     }
 
     @Composable
-    private fun Boton(context: Context, b: BotonCaptura, conTexto: Boolean, modifier: GlanceModifier) {
+    private fun Boton(context: Context, p: PaletaWidget, b: BotonCaptura, conTexto: Boolean, modifier: GlanceModifier) {
+        val fondo = b.fondo(p)
+        // Sobre el color de la fecha (Dictar) va su tinta propia; sobre los demás, la tinta del tema.
+        val tinta = if (b.accion == MainActivity.ACCION_DICTAR) p.sobreDestacado else p.tinta
         val accion = b.accion
         val intent = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
@@ -79,47 +81,41 @@ class CapturaWidget : GlanceAppWidget() {
             .putExtra(MainActivity.EXTRA_ACCION, accion)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         Row(
-            modifier.fillMaxHeight().background(b.fondo).cornerRadius(19.dp).clickable(actionStartActivity(intent)),
+            modifier.fillMaxHeight().background(fondo).cornerRadius(19.dp).clickable(actionStartActivity(intent)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(ImageProvider(iconoBitmap(context, b.icono)), contentDescription = b.texto, modifier = GlanceModifier.size(20.dp))
+            Image(
+                ImageProvider(iconoBitmap(context, b.icono)), contentDescription = b.texto,
+                modifier = GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(tinta),
+            )
             if (conTexto) {
                 Spacer(GlanceModifier.width(6.dp))
                 Text(
                     b.texto, maxLines = 1,
-                    style = TextStyle(color = ColorProvider(Color(0xFF1B1B1B)), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = tinta, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                 )
             }
         }
     }
-
-    /**
-     * El ícono va como imagen dentro del widget y no como ID de recurso: al actualizar el APK los
-     * IDs se corren y el launcher, con el dibujo viejo guardado, dejaba los botones sin ícono.
-     */
-    private fun iconoBitmap(context: Context, icono: Int) =
-        ContextCompat.getDrawable(context, icono)!!.let { d ->
-            val px = (20 * context.resources.displayMetrics.density).toInt()
-            d.toBitmap(px, px)
-        }
 
     companion object {
         /** Ancho desde el que entran ícono y nombre en los cuatro botones. */
         private val ANCHO_CON_TEXTO = 340.dp
 
         private val BOTONES = listOf(
-            BotonCaptura("Dictar", R.drawable.ic_mic_widget, MainActivity.ACCION_DICTAR, Color(0xFFF2643F)),
-            BotonCaptura("Escribir", R.drawable.ic_editar_widget, MainActivity.ACCION_ESCRIBIR, Color(0xFFFFFFFF)),
-            BotonCaptura("Tarea", R.drawable.ic_tarea_widget, MainActivity.ACCION_TAREA, Color(0xFFFBE38E)),
-            BotonCaptura("Nota", R.drawable.ic_nota_widget, MainActivity.ACCION_NOTA, Color(0xFFC9E4F5)),
+            BotonCaptura("Dictar", R.drawable.ic_mic_widget, MainActivity.ACCION_DICTAR, { it.destacado }),
+            BotonCaptura("Escribir", R.drawable.ic_editar_widget, MainActivity.ACCION_ESCRIBIR, { it.bloque }),
+            BotonCaptura("Tarea", R.drawable.ic_tarea_widget, MainActivity.ACCION_TAREA, { it.tareas }),
+            BotonCaptura("Nota", R.drawable.ic_nota_widget, MainActivity.ACCION_NOTA, { it.notas }),
         )
 
         suspend fun actualizar(context: Context) = CapturaWidget().updateAll(context)
     }
 }
 
-private class BotonCaptura(val texto: String, val icono: Int, val accion: String, val fondo: Color)
+/** Botón del widget; el fondo es un rol de la paleta (Dictar en el color de la fecha, Tarea y Nota en los de sus bloques). */
+private class BotonCaptura(val texto: String, val icono: Int, val accion: String, val fondo: (PaletaWidget) -> ColorProvider)
 
 class CapturaWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CapturaWidget()

@@ -23,6 +23,8 @@ import ar.lorenzo.agenda.texto.Consultas
 import ar.lorenzo.agenda.texto.DateParser
 import ar.lorenzo.agenda.texto.Tipo
 import ar.lorenzo.agenda.voz.Dictado
+import ar.lorenzo.agenda.widget.CapturaWidget
+import ar.lorenzo.agenda.widget.PendientesWidget
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -170,7 +172,15 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
 
     // ---------- Ajustes ----------
     fun ponerVistaAgenda(v: VistaAgenda) { ajustes.vistaAgenda = v.clave; vistaAgenda = v }
-    fun ponerTema(m: ModoTema) { ajustes.tema = m.clave; tema = m }
+    fun ponerTema(m: ModoTema) {
+        ajustes.tema = m.clave
+        tema = m
+        // Los widgets usan el mismo tema que la app.
+        viewModelScope.launch {
+            runCatching { CapturaWidget.actualizar(getApplication()) }
+            runCatching { PendientesWidget.actualizar(getApplication()) }
+        }
+    }
     fun ponerHilos(n: Int) { ajustes.hilos = n; hilos = n }
     fun ponerIdioma(l: String) { ajustes.idiomaVoz = l; idioma = l }
     fun ponerVozOffline(b: Boolean) { ajustes.vozOffline = b; vozOffline = b }

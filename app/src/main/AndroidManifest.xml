@@ -70,7 +70,7 @@
         <receiver
             android:name=".widget.PendientesWidgetReceiver"
             android:exported="true"
-            android:label="Agenda: pendientes de hoy">
+            android:label="Agenda: tu día">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

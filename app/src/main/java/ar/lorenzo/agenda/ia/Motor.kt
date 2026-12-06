@@ -24,15 +24,10 @@ data class Modelo(val id: String, val nombre: String, val url: String, val mb: I
     val archivo: String get() = url.substringAfterLast('/')
 }
 
-val MODELOS = listOf(
-    Modelo(
-        "qwen35-2b", "Qwen3.5 2B", "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
-        1280, "Recomendado: el más preciso en las pruebas",
-    ),
-    Modelo(
-        "qwen35-08b", "Qwen3.5 0.8B", "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
-        533, "Más liviano y rápido, se equivoca más",
-    ),
+/** El único modelo: acertó 18/18 en tipo (el 0.8B, 9/10 y copiaba los ejemplos del prompt). */
+val MODELO = Modelo(
+    "qwen35-2b", "Qwen3.5 2B", "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
+    1280, "Necesita unos 3 GB de RAM libres mientras piensa",
 )
 
 sealed interface EstadoModelo {
@@ -63,18 +58,29 @@ class Motor(private val context: Context, private val ajustes: Ajustes) {
     var ultimaMs: Long = 0
         private set
 
-    val modelo: Modelo get() = MODELOS.firstOrNull { it.id == ajustes.modeloId } ?: MODELOS.first()
+    val modelo: Modelo get() = MODELO
 
     private val dir: File get() = File(context.getExternalFilesDir(null), "models").apply { mkdirs() }
     fun archivo(m: Modelo = modelo) = File(dir, m.archivo)
 
     init {
         scope.launch {
+            limpiarViejos()
             while (true) {
                 refrescar()
                 delay(if (_estado.value is EstadoModelo.Descargando) 1000 else 5000)
             }
         }
+    }
+
+    /** Borra modelos de versiones anteriores de la app (y sus prefijos) para no ocupar lugar. */
+    private fun limpiarViejos() {
+        dir.listFiles()?.filter { it.name.endsWith(".gguf") && it.name != modelo.archivo }?.forEach { f ->
+            prefs.getLong(f.name, -1).takeIf { it >= 0 }?.let { dm.remove(it) }
+            prefs.edit().remove(f.name).apply()
+            f.delete()
+        }
+        File(context.filesDir, "prefijos").listFiles()?.filter { !it.name.startsWith(modelo.id + "-") }?.forEach { it.delete() }
     }
 
     fun refrescar() {

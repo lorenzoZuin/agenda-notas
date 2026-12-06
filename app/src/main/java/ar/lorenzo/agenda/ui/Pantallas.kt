@@ -162,17 +162,15 @@ fun PantallaAjustes(vm: AgendaViewModel) {
             "Corre en el celular, sin internet. Sin modelo descargado la app igual funciona: clasifica con reglas, un poco menos precisas.",
             style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
         )
-        vm.modelos.forEach { m ->
-            val elegido = vm.modeloId == m.id
-            val st = if (elegido) estado else vm.motor.estadoDescarga(m)
+        run {
+            val m = vm.modelo
+            val st = estado
             Bloque {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(m.nombre, style = MaterialTheme.typography.titleMedium, color = c.tinta)
                         Text("${m.nota}. Ocupa ${m.mb} MB.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
                     }
-                    if (elegido) Text("En uso", style = MaterialTheme.typography.labelLarge, color = c.acento)
-                    else TextButton(onClick = { vm.ponerModelo(m) }) { Text("Usar este") }
                 }
                 when (st) {
                     is EstadoModelo.NoDescargado -> Button(onClick = { vm.descargar(m) }) { Text("Descargar") }
@@ -201,7 +199,7 @@ fun PantallaAjustes(vm: AgendaViewModel) {
             }
         }
         Text("Núcleos que usa la IA", style = MaterialTheme.typography.titleSmall, color = c.tinta, modifier = Modifier.padding(top = 6.dp))
-        Text("Con 2 anduvo más rápido en el Moto G72.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
+        Text("Con 2 suele ir más rápido: con más entran los núcleos lentos.", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave)
         Opciones(listOf("1", "2", "4"), "${vm.hilos}") { vm.ponerHilos(it.toInt()) }
 
         Seccion("Resumen diario")

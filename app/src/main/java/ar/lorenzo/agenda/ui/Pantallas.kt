@@ -58,6 +58,7 @@ import ar.lorenzo.agenda.cal.Calendario
 import ar.lorenzo.agenda.data.Evento
 import ar.lorenzo.agenda.diag.CASOS
 import ar.lorenzo.agenda.ia.EstadoModelo
+import ar.lorenzo.agenda.cal.Avisos
 import ar.lorenzo.agenda.proc.Resumenes
 import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.texto.Tipo
@@ -214,6 +215,15 @@ fun PantallaAjustes(vm: AgendaViewModel) {
             vm.resumenManana, vm.horaManana,
         )
         FilaResumen(vm, Resumenes.NOCHE, "A la noche", "Lo que tenés mañana", vm.resumenNoche, vm.horaNoche)
+
+        Seccion("Recordatorios")
+        Text(
+            "Una notificación antes de cada evento con hora. Los de todo el día no avisan.",
+            style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
+        )
+        Opciones(Avisos.OPCIONES.map { Avisos.etiqueta(it) }, Avisos.etiqueta(vm.anticipacionAviso)) { e ->
+            vm.ponerAnticipacionAviso(Avisos.OPCIONES.first { Avisos.etiqueta(it) == e })
+        }
 
         SeccionCalendario(vm)
 

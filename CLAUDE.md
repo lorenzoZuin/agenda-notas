@@ -28,9 +28,9 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 |---|---|
 | `texto/` | `DateParser` (fecha, hora, rangos desde/hasta, a.m./p.m., limpieza del texto), `Reglas` (clasificación sin IA, lugar por "en …", prefijos), `Consultas` (rango, categorías e intención de una pregunta), `Respondedor` (respuesta en texto a consultas abiertas) y `Formato`. **Kotlin puro, sin Android**: se testea en JVM. |
 | `ia/` | `LlamaBridge` (JNI), `Motor` (descarga con DownloadManager, carga perezosa, prefijo en disco, libera la RAM a los 3 min sin uso), `Prompt` (instrucciones, gramática GBNF y lectura de la respuesta). |
-| `proc/` | `Procesador` (interpretar + guardar), `ProcesadorService` (servicio en primer plano tipo dataSync), `Resumenes` (notificaciones de las 8:00 y las 20:00 con alarmas exactas). |
+| `proc/` | `Procesador` (interpretar + guardar), `ProcesadorService` (servicio en primer plano tipo dataSync), `Resumenes` (notificaciones de las 8:00 y las 20:00 con alarmas exactas), `Recordatorios` (aviso antes de cada evento con hora; una sola alarma exacta, la del próximo aviso). |
 | `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v2 (`Evento.calId`, migración manual 1→2). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
-| `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`) y `Horario` (inicio/fin en ms; Kotlin puro, con tests). |
+| `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`), `Horario` (inicio/fin en ms) y `Avisos` (cuándo avisar cada evento); los dos últimos, Kotlin puro con tests. |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
 | `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar), `Pantallas` (Tareas, Ajustes), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
 | `widget/` | Widgets Glance: `CapturaWidget` (barra delgada con "Dictar", "Escribir", "Tarea" y "Nota"; los dos últimos abren el editor para crear directo, sin IA; si el widget mide menos de 340 dp quedan solo los íconos) y `PendientesWidget` ("Tu día", 4×2: mosaico Bento de agenda, pendientes y notas; solo salen los bloques con algo y se reparten el lugar según cuántas filas tiene cada uno: con tres, el más cargado va a lo ancho y los otros dos abajo; si no queda nada hoy, la agenda muestra mañana; el círculo marca la tarea como hecha). Los dos siguen el tema de Ajustes con `PaletaWidget` (mismos roles que `Colores`). Se redibujan al cambiar tareas, eventos, notas o el tema, a las 8:00 y cada 30 min. |
@@ -133,4 +133,4 @@ dinámicos del sistema.
 - [ ] Usar un modelo más grande en la PC por la red local (Ollama). Opciones: laptop Lenovo LOQ con
       16 GB y Nvidia (falta saber el modelo de placa) o un servidor siempre prendido (faltan CPU y RAM).
       Orden previsto: laptop → servidor → celular.
-- [ ] Recordatorios por evento (hoy solo existen los resúmenes de las 8:00 y las 20:00).
+- [x] Recordatorios por evento (Ajustes > Recordatorios: No, 10 min, 30 min o 1 hora; por defecto 30). Falta probarlo en el celular.

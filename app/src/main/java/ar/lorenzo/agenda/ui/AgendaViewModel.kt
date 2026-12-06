@@ -21,6 +21,7 @@ import ar.lorenzo.agenda.diag.CASOS
 import ar.lorenzo.agenda.ia.MODELOS
 import ar.lorenzo.agenda.ia.Modelo
 import ar.lorenzo.agenda.proc.ProcesadorService
+import ar.lorenzo.agenda.proc.Recordatorios
 import ar.lorenzo.agenda.proc.Resumenes
 import ar.lorenzo.agenda.texto.Consultas
 import ar.lorenzo.agenda.texto.DateParser
@@ -95,6 +96,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     var horaManana by mutableStateOf(ajustes.horaResumen(Resumenes.MANANA))
         private set
     var horaNoche by mutableStateOf(ajustes.horaResumen(Resumenes.NOCHE))
+        private set
+    var anticipacionAviso by mutableStateOf(ajustes.anticipacionAviso)
         private set
 
     var tema by mutableStateOf(ModoTema.de(ajustes.tema))
@@ -228,6 +231,12 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         ajustes.ponerResumenActivo(tipo, activo)
         if (tipo == Resumenes.MANANA) resumenManana = activo else resumenNoche = activo
         Resumenes.programar(getApplication())
+    }
+
+    fun ponerAnticipacionAviso(min: Int) {
+        ajustes.anticipacionAviso = min
+        anticipacionAviso = min
+        viewModelScope.launch { Recordatorios.programar(getApplication()) }
     }
 
     fun ponerHoraResumen(tipo: String, min: Int) {

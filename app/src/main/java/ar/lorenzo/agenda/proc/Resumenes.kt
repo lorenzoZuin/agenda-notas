@@ -152,6 +152,14 @@ class ResumenReceiver : BroadcastReceiver() {
         if (tipo == null) {
             // Reinicio, cambio de hora o actualización de la app.
             Resumenes.programar(context)
+            val pendiente = goAsync()
+            CoroutineScope(Dispatchers.Default).launch {
+                try {
+                    runCatching { Recordatorios.programar(context.applicationContext) }
+                } finally {
+                    pendiente.finish()
+                }
+            }
             return
         }
         val pendiente = goAsync()

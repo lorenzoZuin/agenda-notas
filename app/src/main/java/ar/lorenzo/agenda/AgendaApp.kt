@@ -4,11 +4,13 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import ar.lorenzo.agenda.cal.Avisos
 import ar.lorenzo.agenda.cal.Calendario
 import ar.lorenzo.agenda.data.AgendaDb
 import ar.lorenzo.agenda.data.Repositorio
 import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.proc.Procesador
+import ar.lorenzo.agenda.proc.Recordatorios
 import ar.lorenzo.agenda.proc.Resumenes
 import ar.lorenzo.agenda.widget.CapturaWidget
 import ar.lorenzo.agenda.widget.PendientesWidget
@@ -65,6 +67,11 @@ class Ajustes(context: Context) {
     fun ponerResumenActivo(tipo: String, v: Boolean) = p.edit().putBoolean("resumen_$tipo", v).apply()
     fun horaResumen(tipo: String): Int = p.getInt("hora_$tipo", if (tipo == "manana") 8 * 60 else 20 * 60)
     fun ponerHoraResumen(tipo: String, min: Int) = p.edit().putInt("hora_$tipo", min).apply()
+
+    /** Minutos de anticipación del recordatorio de cada evento con hora; 0 = sin recordatorios. */
+    var anticipacionAviso: Int
+        get() = p.getInt("anticipacionAviso", Avisos.POR_DEFECTO)
+        set(v) = p.edit().putInt("anticipacionAviso", v).apply()
 }
 
 /** Contenedor de dependencias de toda la app. */
@@ -99,8 +106,26 @@ class AgendaApp : Application() {
                 description = "A la mañana, lo que tenés hoy; a la noche, lo que tenés mañana"
             }
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CANAL_RECORDATORIO, "Recordatorios de eventos", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Un aviso un rato antes de cada evento con hora"
+            }
+        )
         Resumenes.programar(this)
         actualizarWidgetsAlCambiar()
+        reprogramarRecordatoriosAlCambiar()
+    }
+
+    /**
+     * Reprograma el próximo recordatorio cada vez que se crea, edita o borra un evento.
+     * Room emite también al arrancar, así que esto cubre el inicio de la app.
+     */
+    @OptIn(FlowPreview::class)
+    private fun reprogramarRecordatoriosAlCambiar() {
+        repo.eventos.proximos(LocalDate.now().minusDays(1).toEpochDay())
+            .debounce(400)
+            .onEach { runCatching { Recordatorios.programar(this) } }
+            .launchIn(ambito)
     }
 
     /** Redibuja el widget del día cada vez que cambian las tareas, los eventos o las notas de hoy. */
@@ -118,6 +143,7 @@ class AgendaApp : Application() {
     companion object {
         const val CANAL_PROCESO = "proceso"
         const val CANAL_RESUMEN = "resumen"
+        const val CANAL_RECORDATORIO = "recordatorio"
     }
 }
 

@@ -93,6 +93,9 @@ interface NotaDao {
     @Query("SELECT * FROM notas WHERE dia BETWEEN :desde AND :hasta ORDER BY dia, creadaEn")
     suspend fun enRango(desde: Long, hasta: Long): List<Nota>
 
+    @Query("SELECT * FROM notas WHERE dia BETWEEN :desde AND :hasta ORDER BY dia, creadaEn")
+    fun enRangoFlow(desde: Long, hasta: Long): Flow<List<Nota>>
+
     @Query("SELECT * FROM notas ORDER BY dia DESC, creadaEn DESC LIMIT 1000")
     suspend fun todas(): List<Nota>
 

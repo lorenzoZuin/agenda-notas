@@ -280,7 +280,7 @@ private fun VistaSemana(vm: AgendaViewModel, fecha: LocalDate, ver: (Evento?) ->
             Row(Modifier.fillMaxWidth().padding(start = COL_HORAS, bottom = 6.dp)) {
                 todoElDia.forEach { lista ->
                     Column(Modifier.weight(1f).padding(horizontal = 1.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        lista.take(2).forEach { e -> Chip(e, c.acentoSuave, c.tinta, ver, editar) }
+                        lista.take(2).forEach { e -> Chip(e, tonosDe(e)?.suave ?: c.acentoSuave, c.tinta, ver, editar) }
                         if (lista.size > 2) Text("+${lista.size - 2}", style = MaterialTheme.typography.labelSmall, color = c.tintaSuave)
                     }
                 }
@@ -312,16 +312,17 @@ private fun VistaSemana(vm: AgendaViewModel, fecha: LocalDate, ver: (Evento?) ->
                         val n = maxOf(1, finCarril.size)
                         tramos.forEachIndexed { k, (e, t) ->
                             val alto = maxOf(HORA * ((t.second - t.first) / 60f), 20.dp)
+                            val tonos = tonosDe(e)
                             Box(
                                 Modifier.offset(x = ancho * (carriles[k].toFloat() / n) + 1.dp, y = HORA * (t.first / 60f) + 1.dp)
                                     .width(ancho / n - 2.dp).height(alto - 2.dp)
-                                    .clip(RoundedCornerShape(6.dp)).background(c.destacado)
+                                    .clip(RoundedCornerShape(6.dp)).background(tonos?.fuerte ?: c.destacado)
                                     .toqueEvento(e, ver) { editar(e) }
                                     .padding(horizontal = 3.dp, vertical = 2.dp),
                             ) {
                                 Text(
                                     e.titulo, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                                    fontWeight = FontWeight.SemiBold, color = c.sobreDestacado, overflow = TextOverflow.Ellipsis,
+                                    fontWeight = FontWeight.SemiBold, color = tonos?.sobreFuerte ?: c.sobreDestacado, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -415,7 +416,7 @@ private fun VistaMes(
                                     },
                                 )
                             }
-                            delDia.take(2).forEach { ev -> ChipMes(ev.titulo) }
+                            delDia.take(2).forEach { ev -> ChipMes(ev) }
                             val mas = (delDia.size - 2).coerceAtLeast(0)
                             if (mas > 0) Text("+$mas", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.tintaSuave)
                             // Pendientes y notas del día: un punto, para saber que hay algo más.
@@ -456,13 +457,15 @@ private fun VistaMes(
 
 /** Evento dentro de la celda del mes: solo se muestra; se toca el día para elegirlo. */
 @Composable
-private fun ChipMes(titulo: String) {
+private fun ChipMes(e: Evento) {
     val c = LocalColores.current
+    val tonos = tonosDe(e)
     Text(
-        titulo,
+        e.titulo,
         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-        fontWeight = FontWeight.SemiBold, color = c.sobreDestacado, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(c.destacado).padding(horizontal = 4.dp, vertical = 2.dp),
+        fontWeight = FontWeight.SemiBold, color = tonos?.sobreFuerte ?: c.sobreDestacado, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(tonos?.fuerte ?: c.destacado)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
     )
 }
 
@@ -534,10 +537,11 @@ private fun Vistazo(e: Evento) {
             Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 20.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp)).background(c.bloque).padding(18.dp),
         ) {
-            Box(Modifier.width(5.dp).height(52.dp).clip(CircleShape).background(c.destacado))
+            Box(Modifier.width(5.dp).height(52.dp).clip(CircleShape).background(tonosDe(e)?.fuerte ?: c.destacado))
             Spacer(Modifier.width(14.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(e.titulo, style = MaterialTheme.typography.titleLarge, color = c.tinta)
+                personaDe(e)?.let { Text("De ${it.nombre}", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave) }
                 cuandoLegible(k, Tipo.EVENTO)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = c.tinta) }
                 duracion?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave) }
                 e.lugar?.let {

@@ -2,6 +2,8 @@ package ar.lorenzo.agenda.data
 
 import ar.lorenzo.agenda.texto.Consulta
 import ar.lorenzo.agenda.texto.Intencion
+import ar.lorenzo.agenda.texto.Persona
+import ar.lorenzo.agenda.texto.Personas
 import ar.lorenzo.agenda.texto.Item
 import ar.lorenzo.agenda.texto.Respondedor
 import ar.lorenzo.agenda.texto.Tipo
@@ -15,6 +17,8 @@ data class Campos(
     val horaMin: Int? = null,
     val diaFin: Long? = null,
     val horaFinMin: Int? = null,
+    /** Solo eventos: de quién es (id de persona), null = tuyo. */
+    val persona: Long? = null,
 )
 
 /** Lo que se muestra de una consulta: la respuesta en texto (si hay) y los ítems que la respaldan. */
@@ -59,7 +63,7 @@ class Repositorio(val db: AgendaDb) {
             Evento(
                 titulo = c.texto, lugar = c.lugar, dia = c.dia ?: hoy.toEpochDay(), horaMin = c.horaMin,
                 diaFin = c.diaFin ?: if (c.horaFinMin != null) c.dia ?: hoy.toEpochDay() else null,
-                horaFinMin = c.horaFinMin,
+                horaFinMin = c.horaFinMin, persona = c.persona,
             )
         ).also { reflejar(it) }
         Tipo.CONSULTA -> null
@@ -70,7 +74,7 @@ class Repositorio(val db: AgendaDb) {
         return when (tipo) {
             Tipo.NOTA -> notas.get(id)?.let { Campos(it.texto, it.lugar, it.dia) }
             Tipo.TAREA -> tareas.get(id)?.let { Campos(it.texto, it.lugar, it.dia) }
-            Tipo.EVENTO -> eventos.get(id)?.let { Campos(it.titulo, it.lugar, it.dia, it.horaMin, it.diaFin, it.horaFinMin) }
+            Tipo.EVENTO -> eventos.get(id)?.let { Campos(it.titulo, it.lugar, it.dia, it.horaMin, it.diaFin, it.horaFinMin, it.persona) }
             else -> null
         }
     }
@@ -96,6 +100,24 @@ class Repositorio(val db: AgendaDb) {
         return true
     }
 
+    /**
+     * Le asigna la persona a los eventos sin dueño que ya la nombraban (al agregarla o cambiarle los apodos).
+     * Devuelve cuántos cambió.
+     */
+    suspend fun asignarPersona(p: Persona): Int {
+        val cambiar = eventos.sinPersona().filter { Personas.detectar(it.titulo, listOf(p)) != null }
+        cambiar.forEach { eventos.update(it.copy(persona = p.id)); reflejar(it.id) }
+        return cambiar.size
+    }
+
+    /** Al borrar una persona, sus eventos vuelven a ser tuyos (y a tu color en el calendario). */
+    suspend fun soltarPersona(id: Long) {
+        eventos.dePersona(id).forEach { eventos.update(it.copy(persona = null)); reflejar(it.id) }
+    }
+
+    /** Vuelve a copiar al espejo los eventos de una persona (si le cambió el color). */
+    suspend fun reflejarPersona(id: Long) = eventos.dePersona(id).forEach { reflejar(it.id) }
+
     /** Pasa todos los eventos al espejo (al activarlo o cambiar de calendario). Devuelve cuántos copió. */
     suspend fun reflejarTodos(): Int = eventos.todos().count { reflejar(it.id) }
 
@@ -119,6 +141,7 @@ class Repositorio(val db: AgendaDb) {
                     it.copy(
                         titulo = c.texto, lugar = c.lugar, dia = dia, horaMin = c.horaMin,
                         diaFin = c.diaFin ?: if (c.horaFinMin != null) dia else null, horaFinMin = c.horaFinMin,
+                        persona = c.persona,
                     )
                 )
                 reflejar(id)

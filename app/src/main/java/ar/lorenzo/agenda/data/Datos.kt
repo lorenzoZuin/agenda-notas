@@ -53,6 +53,8 @@ data class Evento(
     val creadaEn: Long = System.currentTimeMillis(),
     /** Id de la copia en el calendario de Google del teléfono (CalendarContract), si se sincronizó. */
     val calId: Long? = null,
+    /** De quién es el evento (id de una [ar.lorenzo.agenda.texto.Persona] de Ajustes); null = tuyo. */
+    val persona: Long? = null,
 )
 
 // Fechas como LocalDate (fuera de las entidades para que Room no intente guardarlas).
@@ -150,6 +152,13 @@ interface EventoDao {
     @Query("UPDATE eventos SET calId = :calId WHERE id = :id")
     suspend fun ponerCalId(id: Long, calId: Long?)
 
+    /** Eventos sin persona (para asignarle los que ya la nombraban al agregarla en Ajustes). */
+    @Query("SELECT * FROM eventos WHERE persona IS NULL")
+    suspend fun sinPersona(): List<Evento>
+
+    @Query("SELECT * FROM eventos WHERE persona = :persona")
+    suspend fun dePersona(persona: Long): List<Evento>
+
     @Insert suspend fun insert(e: Evento): Long
     @Update suspend fun update(e: Evento)
     @Delete suspend fun delete(e: Evento)
@@ -177,7 +186,7 @@ interface CapturaDao {
     @Update suspend fun update(c: Captura)
 }
 
-@Database(entities = [Nota::class, Tarea::class, Evento::class, Captura::class], version = 2, exportSchema = true)
+@Database(entities = [Nota::class, Tarea::class, Evento::class, Captura::class], version = 3, exportSchema = true)
 abstract class AgendaDb : RoomDatabase() {
     abstract fun notas(): NotaDao
     abstract fun tareas(): TareaDao
@@ -187,13 +196,20 @@ abstract class AgendaDb : RoomDatabase() {
     companion object {
         fun crear(context: Context): AgendaDb =
             Room.databaseBuilder(context, AgendaDb::class.java, "agenda.db")
-                .addMigrations(MIGRACION_1_2)
+                .addMigrations(MIGRACION_1_2, MIGRACION_2_3)
                 .build()
 
         /** v2: id del evento en Google Calendar. */
         private val MIGRACION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE eventos ADD COLUMN calId INTEGER")
+            }
+        }
+
+        /** v3: de quién es el evento (personas de Ajustes). */
+        private val MIGRACION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE eventos ADD COLUMN persona INTEGER")
             }
         }
     }

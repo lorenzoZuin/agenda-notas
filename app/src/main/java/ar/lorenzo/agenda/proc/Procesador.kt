@@ -8,6 +8,8 @@ import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.texto.Cuando
 import ar.lorenzo.agenda.texto.DateParser
 import ar.lorenzo.agenda.texto.Formato
+import ar.lorenzo.agenda.texto.Persona
+import ar.lorenzo.agenda.texto.Personas
 import ar.lorenzo.agenda.texto.Reglas
 import ar.lorenzo.agenda.texto.Tipo
 import java.time.LocalDate
@@ -18,6 +20,8 @@ data class Interpretacion(
     val texto: String,
     val lugar: String?,
     val cuando: Cuando,
+    /** Persona que nombra la frase (solo si es evento). */
+    val persona: Persona?,
     val conIA: Boolean,
     val avisos: List<String>,
     val ms: Long,
@@ -30,11 +34,16 @@ data class Interpretacion(
             horaMin = cuando.horaMin,
             diaFin = cuando.fechaFin?.toEpochDay(),
             horaFinMin = cuando.horaFinMin,
+            persona = persona?.id,
         )
 }
 
 /** Convierte una captura (texto libre) en una nota, tarea, evento o consulta. */
-class Procesador(private val repo: Repositorio, private val motor: Motor) {
+class Procesador(
+    private val repo: Repositorio,
+    private val motor: Motor,
+    private val personas: () -> List<Persona> = { emptyList() },
+) {
 
     /** IA para tipo/texto/lugar + reglas para fecha/hora. */
     suspend fun interpretar(frase: String, hoy: LocalDate): Interpretacion {
@@ -62,7 +71,9 @@ class Procesador(private val repo: Repositorio, private val motor: Motor) {
         }
         if (tipo == Tipo.EVENTO && f == null) avisos += "Sin fecha: lo puse para hoy"
         if (ia == null && motor.disponible) avisos += "La IA falló; lo clasifiqué con reglas"
-        return Interpretacion(tipo, texto, lugar, cuando, ia != null, avisos, SystemClock.elapsedRealtime() - t0)
+        // Si la frase nombra a alguien de Ajustes > Personas, el evento es de esa persona (va con su color).
+        val persona = if (tipo == Tipo.EVENTO) Personas.detectar(frase, personas()) else null
+        return Interpretacion(tipo, texto, lugar, cuando, persona, ia != null, avisos, SystemClock.elapsedRealtime() - t0)
     }
 
     suspend fun procesar(c: Captura) {

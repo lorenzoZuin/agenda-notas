@@ -225,6 +225,8 @@ fun PantallaAjustes(vm: AgendaViewModel) {
             vm.ponerAnticipacionAviso(Avisos.OPCIONES.first { Avisos.etiqueta(it) == e })
         }
 
+        SeccionPersonas(vm)
+
         SeccionCalendario(vm)
 
         Seccion("Voz")

@@ -43,6 +43,8 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import ar.lorenzo.agenda.R
 import ar.lorenzo.agenda.app
+import ar.lorenzo.agenda.data.Evento
+import ar.lorenzo.agenda.texto.ColorPersona
 import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.ui.MainActivity
 import ar.lorenzo.agenda.ui.tramo
@@ -74,6 +76,8 @@ private class Fila(
     val detalle: String? = null,
     val etiqueta: String? = null,
     val tareaId: Long? = null,
+    /** Evento de otra persona: su color. */
+    val color: ColorPersona? = null,
 )
 
 private class Seccion(val clase: Clase, val titulo: String, val filas: List<Fila>)
@@ -92,6 +96,12 @@ class PendientesWidget : GlanceAppWidget() {
         val hoy = LocalDate.now()
         val d = hoy.toEpochDay()
         val ahora = LocalTime.now().let { it.hour * 60 + it.minute }
+        val personas = context.app.ajustes.personas.associateBy { it.id }
+        fun filaEvento(e: Evento, hora: String, fuerte: Boolean): Fila {
+            val p = e.persona?.let { personas[it] }
+            val detalle = listOfNotNull(p?.let { "de ${it.nombre}" }, e.lugar).joinToString(", ").ifEmpty { null }
+            return Fila(e.titulo, hora = hora, horaFuerte = fuerte, detalle = detalle, color = p?.color)
+        }
 
         // Agenda: lo que falta de hoy; si no queda nada, lo de mañana.
         val deHoy = repo.eventos.enRango(d, d).mapNotNull { e ->
@@ -106,7 +116,7 @@ class PendientesWidget : GlanceAppWidget() {
         }
         val agenda = if (deHoy.isNotEmpty()) {
             Seccion(Clase.AGENDA, "Agenda", deHoy.mapIndexed { i, (e, hora) ->
-                Fila(e.titulo, hora = hora, horaFuerte = i == 0, detalle = e.lugar)
+                filaEvento(e, hora, i == 0)
             })
         } else {
             val manana = hoy.plusDays(1)
@@ -116,7 +126,7 @@ class PendientesWidget : GlanceAppWidget() {
                     e.horaMin == null -> "Día"
                     else -> Formato.hora(tramo(e, manana)?.first) ?: ""
                 }
-                Fila(e.titulo, hora = hora, horaFuerte = i == 0, detalle = e.lugar)
+                filaEvento(e, hora, i == 0)
             }
             Seccion(Clase.AGENDA, "Mañana", filas)
         }
@@ -302,6 +312,10 @@ class PendientesWidget : GlanceAppWidget() {
                     Box(GlanceModifier.size(5.dp).background(p.tinta).cornerRadius(3.dp)) {}
                     Spacer(GlanceModifier.width(9.dp))
                 }
+            }
+            f.color?.let { k ->
+                Box(GlanceModifier.width(3.dp).height(14.dp).background(p.persona(k)).cornerRadius(2.dp)) {}
+                Spacer(GlanceModifier.width(6.dp))
             }
             Column(GlanceModifier.defaultWeight().clickable(abrir)) {
                 Text(f.texto, maxLines = 1, style = TextStyle(color = p.tinta, fontSize = 13.sp))

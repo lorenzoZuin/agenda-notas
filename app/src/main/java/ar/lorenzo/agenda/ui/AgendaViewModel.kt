@@ -25,6 +25,7 @@ import ar.lorenzo.agenda.proc.Recordatorios
 import ar.lorenzo.agenda.proc.Resumenes
 import ar.lorenzo.agenda.texto.Consultas
 import ar.lorenzo.agenda.texto.DateParser
+import ar.lorenzo.agenda.texto.Persona
 import ar.lorenzo.agenda.texto.Tipo
 import ar.lorenzo.agenda.voz.Dictado
 import ar.lorenzo.agenda.widget.CapturaWidget
@@ -116,6 +117,11 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     var mensajeCalendario by mutableStateOf("")
     var sincronizando by mutableStateOf(false)
         private set
+
+    // Personas (eventos de otros, con su color)
+    var personas by mutableStateOf(ajustes.personas)
+        private set
+    var mensajePersonas by mutableStateOf("")
 
     var diagnostico by mutableStateOf("")
     var diagnosticando by mutableStateOf<String?>(null)
@@ -274,6 +280,37 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
             else -> "Se copiaron $n de $total eventos. Revisá el permiso del calendario."
         }
         sincronizando = false
+    }
+
+    /**
+     * Crea o actualiza una persona. Los eventos sin dueño que ya la nombraban pasan a ser suyos, y si le
+     * cambió el color se recopian a Google Calendar.
+     */
+    fun guardarPersona(p: Persona) = viewModelScope.launch {
+        val nueva = p.id == 0L
+        val guardada = if (nueva) p.copy(id = ajustes.nuevoIdPersona()) else p
+        val antes = personas.firstOrNull { it.id == guardada.id }
+        val lista = if (nueva) personas + guardada else personas.map { if (it.id == guardada.id) guardada else it }
+        ajustes.personas = lista
+        personas = lista
+        if (antes != null && antes.color != guardada.color) repo.reflejarPersona(guardada.id)
+        val n = repo.asignarPersona(guardada)
+        mensajePersonas = when (n) {
+            0 -> ""
+            1 -> "Un evento que ya nombraba a ${guardada.nombre} quedó a su nombre."
+            else -> "$n eventos que ya nombraban a ${guardada.nombre} quedaron a su nombre."
+        }
+        runCatching { PendientesWidget.actualizar(getApplication()) }
+    }
+
+    /** Borra la persona; sus eventos quedan como tuyos. */
+    fun borrarPersona(p: Persona) = viewModelScope.launch {
+        val lista = personas.filter { it.id != p.id }
+        ajustes.personas = lista
+        personas = lista
+        repo.soltarPersona(p.id)
+        mensajePersonas = ""
+        runCatching { PendientesWidget.actualizar(getApplication()) }
     }
 
     fun probarResumen(tipo: String) = viewModelScope.launch { Resumenes.mostrar(getApplication(), tipo) }

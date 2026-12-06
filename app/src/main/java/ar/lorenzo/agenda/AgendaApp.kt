@@ -12,6 +12,8 @@ import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.proc.Procesador
 import ar.lorenzo.agenda.proc.Recordatorios
 import ar.lorenzo.agenda.proc.Resumenes
+import ar.lorenzo.agenda.texto.Persona
+import ar.lorenzo.agenda.texto.Personas
 import ar.lorenzo.agenda.widget.CapturaWidget
 import ar.lorenzo.agenda.widget.PendientesWidget
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +70,18 @@ class Ajustes(context: Context) {
     fun horaResumen(tipo: String): Int = p.getInt("hora_$tipo", if (tipo == "manana") 8 * 60 else 20 * 60)
     fun ponerHoraResumen(tipo: String, min: Int) = p.edit().putInt("hora_$tipo", min).apply()
 
+    /** Personas cuyos eventos van con su color (ver [Personas]). */
+    var personas: List<Persona>
+        get() = Personas.leer(p.getString("personas", null))
+        set(v) = p.edit().putString("personas", Personas.serializar(v)).apply()
+
+    /** Id para la próxima persona (nunca se reusa, así un evento viejo no queda de otra). */
+    fun nuevoIdPersona(): Long {
+        val id = p.getLong("proximaPersona", 1L)
+        p.edit().putLong("proximaPersona", id + 1).apply()
+        return id
+    }
+
     /** Minutos de anticipación del recordatorio de cada evento con hora; 0 = sin recordatorios. */
     var anticipacionAviso: Int
         get() = p.getInt("anticipacionAviso", Avisos.POR_DEFECTO)
@@ -96,7 +110,7 @@ class AgendaApp : Application() {
         calendario = Calendario(this, ajustes)
         repo.espejo = calendario
         motor = Motor(this, ajustes)
-        procesador = Procesador(repo, motor)
+        procesador = Procesador(repo, motor) { ajustes.personas }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CANAL_PROCESO, "Procesando capturas", NotificationManager.IMPORTANCE_LOW)

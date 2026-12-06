@@ -12,6 +12,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import android.graphics.Color as AndroidColor
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
@@ -74,7 +75,10 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = barra, navigationBarStyle = barra)
                 onDispose {}
             }
-            TemaAgenda(vm.tema) { App(vm) }
+            TemaAgenda(vm.tema) {
+                val porId = remember(vm.personas) { vm.personas.associateBy { it.id } }
+                CompositionLocalProvider(LocalPersonas provides porId) { App(vm) }
+            }
         }
         if (savedInstanceState == null) manejar(intent)
     }

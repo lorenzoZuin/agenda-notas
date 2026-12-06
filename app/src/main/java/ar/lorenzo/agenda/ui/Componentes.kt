@@ -79,6 +79,7 @@ import ar.lorenzo.agenda.data.Tarea
 import ar.lorenzo.agenda.texto.DateParser
 import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.texto.Tipo
+import ar.lorenzo.agenda.texto.Personas
 import ar.lorenzo.agenda.voz.EstadoDictado
 import java.time.Instant
 import java.time.LocalDate
@@ -278,6 +279,7 @@ private fun Guardado(vm: AgendaViewModel, cap: Captura, tipo: Tipo?) {
         Text(k.texto, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = c.tinta)
         cuandoLegible(k, tipo)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.tinta) }
         k.lugar?.let { Linea(Icons.Default.Place, it) }
+        k.persona?.let { id -> LocalPersonas.current[id] }?.let { Text("De ${it.nombre}", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave) }
     }
     cap.aviso?.let { aviso ->
         Row(Modifier.padding(top = 6.dp, end = 10.dp), verticalAlignment = Alignment.Top) {
@@ -452,6 +454,8 @@ fun FilaEvento(
     val h1 = Formato.hora(e.horaMin)
     val h2 = Formato.hora(e.horaFinMin)
     val toque = if (onVer != null) Modifier.toqueEvento(e, onVer, onClick) else Modifier.clickable(onClick = onClick)
+    val persona = personaDe(e)
+    val tonos = tonosDe(e)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).then(toque)) {
         Column(Modifier.width(58.dp).padding(top = 12.dp)) {
             when {
@@ -469,11 +473,12 @@ fun FilaEvento(
             Box(Modifier.align(Alignment.TopCenter).width(2.dp).fillMaxHeight().background(c.regla))
             Box(
                 Modifier.align(Alignment.TopCenter).padding(top = 17.dp).size(if (destacado) 12.dp else 9.dp)
-                    .clip(CircleShape).background(if (destacado) c.acento else c.acento)
+                    .clip(CircleShape).background(tonos?.fuerte ?: c.acento)
             )
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, top = 10.dp, bottom = 14.dp)) {
             Text(e.titulo, style = MaterialTheme.typography.bodyLarge, color = c.tinta)
+            persona?.let { Text("De ${it.nombre}", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave) }
             e.lugar?.let { Linea(Icons.Default.Place, it) }
             if (fin != null && fin != inicio) {
                 Text(
@@ -551,6 +556,9 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
     var texto by remember(e) { mutableStateOf("") }
     var lugar by remember(e) { mutableStateOf("") }
     var cuando by remember(e) { mutableStateOf("") }
+    // De quién es el evento. Mientras no se elija a mano, sale de lo que nombra el título.
+    var persona by remember(e) { mutableStateOf<Long?>(null) }
+    var personaElegida by remember(e) { mutableStateOf(false) }
     val focoTexto = remember(e) { FocusRequester() }
     val tecladoEditor = LocalSoftwareKeyboardController.current
     LaunchedEffect(e) {
@@ -558,6 +566,8 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
         if (!e.esNueva) vm.campos(e.tipo, e.id)?.let { k ->
             texto = k.texto
             lugar = k.lugar ?: ""
+            persona = k.persona
+            personaElegida = true
             cuando = Formato.cuandoTexto(
                 k.dia?.let { LocalDate.ofEpochDay(it) }, k.horaMin, k.diaFin?.let { LocalDate.ofEpochDay(it) }, k.horaFinMin,
             )
@@ -565,6 +575,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
         cargado = true
     }
     val leido = remember(cuando) { DateParser.parse(cuando, LocalDate.now()) }
+    val deQuien = if (personaElegida) persona else Personas.detectar(texto, vm.personas)?.id
     val entendido = Campos("", null, leido.fecha?.toEpochDay(), leido.horaMin, leido.fechaFin?.toEpochDay(), leido.horaFinMin)
     val vistaPrevia = when {
         cuando.isBlank() -> when (tipo) {
@@ -611,6 +622,12 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
                     supportingText = { Text(vistaPrevia) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
+                if (tipo == Tipo.EVENTO && vm.personas.isNotEmpty()) {
+                    ElegirPersona(vm.personas, deQuien) {
+                        persona = it
+                        personaElegida = true
+                    }
+                }
             }
         },
         confirmButton = {
@@ -621,6 +638,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
                         texto = texto.trim(), lugar = lugar.trim().ifEmpty { null },
                         dia = leido.fecha?.toEpochDay(), horaMin = leido.horaMin,
                         diaFin = leido.fechaFin?.toEpochDay(), horaFinMin = leido.horaFinMin,
+                        persona = if (tipo == Tipo.EVENTO) deQuien else null,
                     ),
                 )
             }) { Text("Guardar") }

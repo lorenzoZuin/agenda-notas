@@ -31,14 +31,10 @@ import java.time.LocalDate
 class Ajustes(context: Context) {
     private val p = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
-    /** 2 hilos fue lo más rápido en el Moto G72 (2 núcleos grandes). */
+    /** 2 hilos fue lo más rápido en el Moto G72 (2 núcleos grandes); en otros celulares se puede cambiar. */
     var hilos: Int
         get() = p.getInt("hilos", 2)
         set(v) = p.edit().putInt("hilos", v).apply()
-
-    var modeloId: String
-        get() = p.getString("modelo", "qwen35-2b")!!
-        set(v) = p.edit().putString("modelo", v).apply()
 
     /** es-AR no tiene paquete offline; es-US anduvo bien en las pruebas. */
     var idiomaVoz: String

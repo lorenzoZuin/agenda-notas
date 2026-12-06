@@ -40,8 +40,10 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 
 ## Decisiones (y por qué)
 
-- **Modelo: Qwen3.5 2B Q4_K_M** (`unsloth/Qwen3.5-2B-GGUF`). Acertó 18/18 en tipo, contra 9/10 de
-  Qwen3.5 0.8B, que además copiaba los ejemplos del prompt. Usa ~2,7 GB de RAM.
+- **Modelo: Qwen3.5 2B Q4_K_M** (`unsloth/Qwen3.5-2B-GGUF`), **el único** (`MODELO` en `ia/Motor.kt`). Acertó
+  18/18 en tipo, contra 9/10 de Qwen3.5 0.8B, que además copiaba los ejemplos del prompt. Usa ~2,7 GB de RAM.
+  En dic 2026 se sacó el 0.8B y el selector de modelo para pasarle la app a amigos: Ajustes muestra un solo
+  bloque (descargar/borrar) y al arrancar se borran los `.gguf` y prefijos de otros modelos.
 - **2 hilos**: en el G72 fue lo más rápido (mediana 5,6 s y 5,3 tok/s, contra 6,2 s con 4 hilos y
   6,8 s con 6). Con más hilos entran los núcleos lentos y frenan a todos.
 - **La IA solo decide `tipo|texto|lugar`** (formato corto, ~12 tokens en vez de ~22 del JSON),

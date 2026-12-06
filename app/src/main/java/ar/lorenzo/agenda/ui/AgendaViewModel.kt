@@ -18,7 +18,7 @@ import ar.lorenzo.agenda.data.Captura
 import ar.lorenzo.agenda.data.RespuestaConsulta
 import ar.lorenzo.agenda.data.Tarea
 import ar.lorenzo.agenda.diag.CASOS
-import ar.lorenzo.agenda.ia.MODELOS
+import ar.lorenzo.agenda.ia.MODELO
 import ar.lorenzo.agenda.ia.Modelo
 import ar.lorenzo.agenda.proc.ProcesadorService
 import ar.lorenzo.agenda.proc.Recordatorios
@@ -86,8 +86,6 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     var idioma by mutableStateOf(ajustes.idiomaVoz)
         private set
     var vozOffline by mutableStateOf(ajustes.vozOffline)
-        private set
-    var modeloId by mutableStateOf(ajustes.modeloId)
         private set
     var mensajeAjustes by mutableStateOf("")
     var resumenManana by mutableStateOf(ajustes.resumenActivo(Resumenes.MANANA))
@@ -227,11 +225,10 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     fun ponerHilos(n: Int) { ajustes.hilos = n; hilos = n }
     fun ponerIdioma(l: String) { ajustes.idiomaVoz = l; idioma = l }
     fun ponerVozOffline(b: Boolean) { ajustes.vozOffline = b; vozOffline = b }
-    fun ponerModelo(m: Modelo) { ajustes.modeloId = m.id; modeloId = m.id; motor.refrescar() }
     fun descargar(m: Modelo) = motor.descargar(m)
     fun borrarModelo(m: Modelo) = motor.borrar(m)
     fun bajarIdiomaVoz() { mensajeAjustes = dictado.bajarIdioma(ajustes.idiomaVoz) }
-    val modelos = MODELOS
+    val modelo = MODELO
 
     fun ponerResumen(tipo: String, activo: Boolean) {
         ajustes.ponerResumenActivo(tipo, activo)

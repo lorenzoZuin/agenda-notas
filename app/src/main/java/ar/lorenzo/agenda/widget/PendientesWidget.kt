@@ -66,6 +66,9 @@ private val ANCHO_HORA = 42.dp
 /** Glance admite hasta 10 hijos por columna: título + 8 filas + "y N más" como máximo. */
 private const val MAX_FILAS = 8
 
+/** Hasta dónde se busca el próximo evento cuando hoy no queda nada. */
+private const val DIAS_ADELANTE = 366L
+
 private enum class Clase { AGENDA, TAREAS, NOTAS }
 
 /** Una línea de un bloque. [detalle] (el lugar) va abajo, más chico, si sobra lugar. */
@@ -83,7 +86,8 @@ private class Fila(
 private class Seccion(val clase: Clase, val titulo: String, val filas: List<Fila>)
 
 /**
- * Widget "Tu día" en bloques Bento: agenda, pendientes y notas. Solo aparecen los bloques que tienen
+ * Widget "Tu día" en bloques Bento: agenda, pendientes y notas. La agenda muestra lo que queda de hoy; si no
+ * queda nada, los eventos del próximo día que tenga alguno, con la fecha como título. Solo aparecen los bloques que tienen
  * algo y se reparten el lugar según cuántas cosas tiene cada uno: con tres, el más cargado es un
  * rectángulo a lo ancho y los otros dos van abajo; con dos, lado a lado (o uno arriba del otro si el
  * widget es alto).
@@ -103,7 +107,7 @@ class PendientesWidget : GlanceAppWidget() {
             return Fila(e.titulo, hora = hora, horaFuerte = fuerte, detalle = detalle, color = p?.color)
         }
 
-        // Agenda: lo que falta de hoy; si no queda nada, lo de mañana.
+        // Agenda: lo que falta de hoy; si no queda nada, el próximo día con eventos (con su fecha).
         val deHoy = repo.eventos.enRango(d, d).mapNotNull { e ->
             val t = tramo(e, hoy)
             val hora = when {
@@ -119,16 +123,24 @@ class PendientesWidget : GlanceAppWidget() {
                 filaEvento(e, hora, i == 0)
             })
         } else {
-            val manana = hoy.plusDays(1)
-            val filas = repo.eventos.enRango(d + 1, d + 1).mapIndexed { i, e ->
-                val hora = when {
-                    e.dia < d + 1 -> "Sigue"
-                    e.horaMin == null -> "Día"
-                    else -> Formato.hora(tramo(e, manana)?.first) ?: ""
-                }
-                filaEvento(e, hora, i == 0)
+            // Vienen ordenados por día: el primero marca el próximo día ocupado.
+            val siguientes = repo.eventos.enRango(d + 1, d + DIAS_ADELANTE)
+            val proximo = siguientes.firstOrNull()?.let { maxOf(it.dia, d + 1) }
+            if (proximo == null) {
+                Seccion(Clase.AGENDA, "Agenda", emptyList())
+            } else {
+                val dia = LocalDate.ofEpochDay(proximo)
+                val filas = siguientes.filter { it.dia <= proximo && (it.diaFin ?: it.dia) >= proximo }
+                    .mapIndexed { i, e ->
+                        val hora = when {
+                            e.dia < proximo -> "Sigue"
+                            e.horaMin == null -> "Día"
+                            else -> Formato.hora(tramo(e, dia)?.first) ?: ""
+                        }
+                        filaEvento(e, hora, i == 0)
+                    }
+                Seccion(Clase.AGENDA, Formato.dia(dia, hoy), filas)
             }
-            Seccion(Clase.AGENDA, "Mañana", filas)
         }
         val tareas = Seccion(
             Clase.TAREAS, "Pendientes",

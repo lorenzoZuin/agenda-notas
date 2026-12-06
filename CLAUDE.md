@@ -26,13 +26,13 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 
 | Paquete | Qué hay |
 |---|---|
-| `texto/` | `DateParser` (fecha, hora, rangos desde/hasta, a.m./p.m., limpieza del texto), `Reglas` (clasificación sin IA, lugar por "en …", prefijos), `Consultas` (rango, categorías e intención de una pregunta), `Respondedor` (respuesta en texto a consultas abiertas) y `Formato`. **Kotlin puro, sin Android**: se testea en JVM. |
+| `texto/` | `DateParser` (fecha, hora, rangos desde/hasta, a.m./p.m., limpieza del texto), `Reglas` (clasificación sin IA, lugar por "en …", prefijos), `Consultas` (rango, categorías e intención de una pregunta), `Respondedor` (respuesta en texto a consultas abiertas), `Personas` (detecta en la frase a una persona de Ajustes por nombre o apodo, y `ColorPersona` con sus tonos y el color de Google) y `Formato`. **Kotlin puro, sin Android**: se testea en JVM. |
 | `ia/` | `LlamaBridge` (JNI), `Motor` (descarga con DownloadManager, carga perezosa, prefijo en disco, libera la RAM a los 3 min sin uso), `Prompt` (instrucciones, gramática GBNF y lectura de la respuesta). |
 | `proc/` | `Procesador` (interpretar + guardar), `ProcesadorService` (servicio en primer plano tipo dataSync), `Resumenes` (notificaciones de las 8:00 y las 20:00 con alarmas exactas), `Recordatorios` (aviso antes de cada evento con hora; una sola alarma exacta, la del próximo aviso). |
-| `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v2 (`Evento.calId`, migración manual 1→2). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
+| `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v3 (`Evento.calId`, migración 1→2; `Evento.persona`, migración 2→3). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
 | `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`), `Horario` (inicio/fin en ms) y `Avisos` (cuándo avisar cada evento); los dos últimos, Kotlin puro con tests. |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
-| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar; en el mes, tocar un día solo lo elige y muestra abajo eventos, pendientes con fecha y notas, que se editan desde ahí; si el día está vacío abre "Agregar" con Evento, Tarea o Nota para esa fecha), `Pantallas` (Tareas, Ajustes), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
+| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar; en el mes, tocar un día solo lo elige y muestra abajo eventos, pendientes con fecha y notas, que se editan desde ahí; si el día está vacío abre "Agregar" con Evento, Tarea o Nota para esa fecha), `Pantallas` (Tareas, Ajustes), `PersonasUi` (Ajustes > Personas, selector "De" del editor y `LocalPersonas` para pintar los eventos de otros), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
 | `widget/` | Widgets Glance: `CapturaWidget` (barra delgada con "Dictar", "Escribir", "Tarea" y "Nota"; los dos últimos abren el editor para crear directo, sin IA; si el widget mide menos de 340 dp quedan solo los íconos) y `PendientesWidget` ("Tu día", 4×2: mosaico Bento de agenda, pendientes y notas; solo salen los bloques con algo y se reparten el lugar según cuántas filas tiene cada uno: con tres, el más cargado va a lo ancho y los otros dos abajo; si no queda nada hoy, la agenda muestra mañana; el círculo marca la tarea como hecha). Los dos siguen el tema de Ajustes con `PaletaWidget` (mismos roles que `Colores`). Se redibujan al cambiar tareas, eventos, notas o el tema, a las 8:00 y cada 30 min. |
 | `act/` | `Actualizador`: Ajustes > Actualizar app. Lee la release `agenda` por la API de GitHub (build = número en el título "Agenda (build N)", igual al `versionCode`), baja `agenda.apk` al caché (sigue la redirección sin el token) y abre el instalador con un `FileProvider` (`${applicationId}.archivos`). |
 | `diag/` | `Casos.kt`: 31 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
@@ -72,6 +72,12 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
   pedidos por hora). Si vuelve a ser privado, se crea un token de solo lectura como secreto de Actions
   `AGENDA_TOKEN_LECTURA` y CI lo mete en `BuildConfig.TOKEN_ACTUALIZAR`. Android pide una vez permitir
   "Instalar apps desconocidas".
+- **Eventos de otras personas** (dic 2026): en Ajustes > Personas se carga nombre, otros nombres ("catalina, mi novia")
+  y un color de 5 (Salvia, Mar, Uva, Mostaza, Grafito). Si la frase de un evento nombra a alguien (palabra entera,
+  sin tildes; gana la forma más larga), el evento queda a su nombre (`Evento.persona` = id, que no cambia al
+  renombrar). En el editor se elige a mano ("De: Vos / Cata"). Se ven en las mismas pantallas con su color y "de Cata";
+  en Google Calendar con la clave de color de evento más parecida. Al agregar una persona, los eventos sin dueño
+  que ya la nombraban pasan a ser suyos; al borrarla vuelven a ser tuyos. Las personas se guardan en las preferencias.
 - Si el día de la semana no coincide con la fecha ("jueves 8 de diciembre" y era martes) se avisa en la tarjeta.
 
 ## Identidad visual (ver `ui/Tema.kt`)

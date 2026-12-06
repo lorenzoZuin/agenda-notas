@@ -237,6 +237,8 @@ private fun BloqueProximo(
 private fun BloqueFranja(eventos: List<Evento>, dia: LocalDate, ahora: Int?, resaltado: Long?, modifier: Modifier) {
     val c = LocalColores.current
     val tramos = eventos.mapNotNull { e -> tramo(e, dia)?.let { e.id to it } }
+    val personas = LocalPersonas.current
+    val colores = eventos.mapNotNull { e -> e.persona?.let { personas[it] }?.let { e.id to it.color.tonos(c).fuerte } }.toMap()
     val desde = minOf(8 * 60, tramos.minOfOrNull { it.second.first }?.let { it / 60 * 60 } ?: 8 * 60)
     val hasta = maxOf(22 * 60, tramos.maxOfOrNull { it.second.second }?.let { (it + 59) / 60 * 60 } ?: 22 * 60)
     val total = (hasta - desde).toFloat()
@@ -253,7 +255,7 @@ private fun BloqueFranja(eventos: List<Evento>, dia: LocalDate, ahora: Int?, res
                 val w = ancho * ((t.second - t.first) / total)
                 Box(
                     Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(6.dp))
-                        .background(if (id == resaltado) c.acento else c.destacado)
+                        .background(if (id == resaltado) c.acento else colores[id] ?: c.destacado)
                 )
             }
             if (ahora != null && ahora in desde..hasta) {
@@ -305,7 +307,9 @@ private fun FilaEventoBento(e: Evento, dia: LocalDate, resaltado: Boolean, barra
     val fin = e.diaFin?.let { LocalDate.ofEpochDay(it) }
     val h1 = Formato.hora(e.horaMin)
     val h2 = Formato.hora(e.horaFinMin)
+    val persona = personaDe(e)
     val sub = listOfNotNull(
+        persona?.let { "de ${it.nombre}" },
         e.lugar,
         when {
             fin != null && fin != inicio -> "hasta el ${Formato.dia(fin).lowercase()}" + (h2?.let { ", $it" } ?: "")
@@ -330,7 +334,7 @@ private fun FilaEventoBento(e: Evento, dia: LocalDate, resaltado: Boolean, barra
             color = if (resaltado) c.acento else c.tintaSuave,
             modifier = Modifier.width(52.dp),
         )
-        Box(Modifier.width(4.dp).fillMaxHeight().clip(CircleShape).background(if (resaltado) c.acento else barra))
+        Box(Modifier.width(4.dp).fillMaxHeight().clip(CircleShape).background(if (resaltado) c.acento else persona?.color?.tonos(c)?.fuerte ?: barra))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(

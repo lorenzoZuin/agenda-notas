@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.glance.unit.ColorProvider
 import ar.lorenzo.agenda.app
+import ar.lorenzo.agenda.texto.ColorPersona
 import ar.lorenzo.agenda.ui.Colores
 import ar.lorenzo.agenda.ui.ColoresCoral
 import ar.lorenzo.agenda.ui.ColoresNoche
@@ -34,6 +35,9 @@ class PaletaWidget(private val modo: ModoTema) {
     val tareas = rol { it.bloqueTareas }
     val notas = rol { it.bloqueNotas }
     val alerta = rol { it.alerta }
+
+    /** Barrita de los eventos de otra persona, con su color. */
+    fun persona(k: ColorPersona) = rol { if (it.oscuro) Color(k.fuerteNoche) else Color(k.fuerteCoral) }
 
     companion object {
         fun de(context: Context) = PaletaWidget(ModoTema.de(context.app.ajustes.tema))

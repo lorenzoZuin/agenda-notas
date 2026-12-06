@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract.Calendars
+import android.provider.CalendarContract.Colors
 import android.provider.CalendarContract.Events
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -80,6 +81,7 @@ class Calendario(private val context: Context, private val ajustes: Ajustes) : E
                 put(Events.DTEND, h.finMs)
                 put(Events.ALL_DAY, if (h.todoElDia) 1 else 0)
                 put(Events.EVENT_TIMEZONE, h.zona)
+                ponerColor(this, cal, e.persona)
             }
             val calId = e.calId
             val dondeEsta = calId?.let { calendarioDelEvento(it) }
@@ -106,6 +108,36 @@ class Calendario(private val context: Context, private val ajustes: Ajustes) : E
                 Log.w(TAG, "No se pudo borrar el evento $calId del calendario", ex)
             }
         }
+    }
+
+    /**
+     * Eventos de otra persona: con el color de Google que más se parece al suyo. Si la cuenta tiene la paleta
+     * de colores de eventos (las de Google la tienen) se usa la clave, que es lo que se sincroniza; si no,
+     * el color directo. Los tuyos quedan sin color propio (el del calendario).
+     */
+    private fun ponerColor(v: ContentValues, cal: Long, persona: Long?) {
+        val color = persona?.let { id -> ajustes.personas.firstOrNull { it.id == id }?.color }
+        if (color == null) {
+            v.putNull(Events.EVENT_COLOR_KEY)
+            v.putNull(Events.EVENT_COLOR)
+            return
+        }
+        val clave = runCatching { claveDeColor(cal, color.google) }.getOrNull()
+        if (clave != null) v.put(Events.EVENT_COLOR_KEY, clave)
+        else v.put(Events.EVENT_COLOR, color.googleArgb.toInt())
+    }
+
+    /** La clave [google] si existe entre los colores de eventos de la cuenta del calendario. */
+    private fun claveDeColor(cal: Long, google: String): String? {
+        val cuenta = cr.query(
+            ContentUris.withAppendedId(Calendars.CONTENT_URI, cal),
+            arrayOf(Calendars.ACCOUNT_NAME, Calendars.ACCOUNT_TYPE), null, null, null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) to c.getString(1) else null } ?: return null
+        return cr.query(
+            Colors.CONTENT_URI, arrayOf(Colors.COLOR_KEY),
+            "${Colors.ACCOUNT_NAME} = ? AND ${Colors.ACCOUNT_TYPE} = ? AND ${Colors.COLOR_TYPE} = ? AND ${Colors.COLOR_KEY} = ?",
+            arrayOf(cuenta.first, cuenta.second, Colors.TYPE_EVENT.toString(), google), null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
     }
 
     /** Calendario donde está el evento, o null si ya no existe o está marcado como borrado. */

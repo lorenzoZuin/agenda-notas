@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import ar.lorenzo.agenda.data.Campos
 import ar.lorenzo.agenda.data.Evento
 import ar.lorenzo.agenda.texto.Formato
@@ -351,8 +350,8 @@ private fun Chip(e: Evento, fondo: Color, tinta: Color, ver: (Evento?) -> Unit, 
 
 /**
  * Tocar un día lo elige y muestra abajo lo que tiene (eventos, pendientes con esa fecha y notas);
- * se edita desde esa lista. Si el día está vacío, además abre el selector para cargar
- * un evento, una tarea o una nota a mano en esa fecha. En la grilla los eventos solo se muestran.
+ * se edita desde esa lista. Debajo, tres botones cargan a mano un evento, una tarea o una nota
+ * en esa fecha. En la grilla los eventos solo se muestran.
  */
 @Composable
 private fun VistaMes(
@@ -368,11 +367,7 @@ private fun VistaMes(
     val eventos by remember(inicio) { vm.repo.eventos.enRangoFlow(inicio.toEpochDay(), fin.toEpochDay()) }.collectAsState(emptyList())
     val notas by remember(inicio) { vm.repo.notas.enRangoFlow(inicio.toEpochDay(), fin.toEpochDay()) }.collectAsState(emptyList())
     val pendientes by vm.pendientes.collectAsState()
-    var agregarEn by remember { mutableStateOf<LocalDate?>(null) }
-    val nuevo: (Tipo, LocalDate) -> Unit = { t, d ->
-        agregarEn = null
-        vm.editando = Edicion.nueva(t, d)
-    }
+    val nuevo: (Tipo, LocalDate) -> Unit = { t, d -> vm.editando = Edicion.nueva(t, d) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.bloque).padding(6.dp)) {
@@ -394,10 +389,7 @@ private fun VistaMes(
                         Column(
                             Modifier.weight(1f).height(82.dp).padding(1.dp).clip(RoundedCornerShape(10.dp))
                                 .background(if (sel) c.acentoSuave else Color.Transparent)
-                                .clickable(onClickLabel = "Elegir el día") {
-                                    onElegir(d)
-                                    if (delDia.isEmpty() && otros == 0) agregarEn = d
-                                }
+                                .clickable(onClickLabel = "Elegir el día") { onElegir(d) }
                                 .padding(2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -452,7 +444,6 @@ private fun VistaMes(
         }
         Spacer(Modifier.height(24.dp))
     }
-    agregarEn?.let { d -> ElegirNuevo(d, onElegir = { t -> nuevo(t, d) }, onCerrar = { agregarEn = null }) }
 }
 
 /** Evento dentro de la celda del mes: solo se muestra; se toca el día para elegirlo. */
@@ -490,32 +481,6 @@ private fun BotonesNuevo(onElegir: (Tipo) -> Unit) {
             ) {
                 Text(t.etiqueta, style = MaterialTheme.typography.labelLarge, color = c.tinta, fontWeight = FontWeight.SemiBold)
             }
-        }
-    }
-}
-
-/** Al tocar un día vacío: qué cargar en esa fecha. */
-@Composable
-private fun ElegirNuevo(d: LocalDate, onElegir: (Tipo) -> Unit, onCerrar: () -> Unit) {
-    val c = LocalColores.current
-    Dialog(onDismissRequest = onCerrar) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.bloque).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Agregar", style = MaterialTheme.typography.titleLarge, color = c.tinta)
-                Text(
-                    Formato.diaLargo(d, LocalDate.now()).replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
-                )
-            }
-            BotonesNuevo(onElegir)
-            Text(
-                "Cancelar", style = MaterialTheme.typography.labelLarge, color = c.tintaSuave,
-                modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(10.dp)).clickable(onClick = onCerrar)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
         }
     }
 }

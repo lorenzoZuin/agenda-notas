@@ -241,7 +241,7 @@ fun TarjetaCaptura(vm: AgendaViewModel, cap: Captura) {
                     error -> "No se pudo interpretar"
                     !lista -> "Interpretando lo que dijiste"
                     tipo == Tipo.EVENTO -> "Guardado en la agenda"
-                    tipo == Tipo.TAREA -> "Guardado en tareas"
+                    tipo == Tipo.TAREA -> "Guardado en pendientes"
                     tipo == Tipo.NOTA -> "Guardado en notas"
                     else -> "Tu consulta"
                 }
@@ -344,7 +344,6 @@ private fun Respuesta(vm: AgendaViewModel, cap: Captura) {
                 Box(Modifier.size(10.dp).clip(CircleShape).border(1.5.dp, c.acento, CircleShape))
                 Spacer(Modifier.width(10.dp))
                 Text(t.texto, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                t.dia?.let { Text(Formato.dia(LocalDate.ofEpochDay(it)), style = MaterialTheme.typography.bodySmall, color = c.tintaSuave) }
             }
         }
         if (resp.notas.isNotEmpty()) {
@@ -359,8 +358,9 @@ private fun Respuesta(vm: AgendaViewModel, cap: Captura) {
     }
 }
 
-/** "Lunes 1 dic, de 10:00 a 11:00", "Del lunes 1 dic al viernes 5 dic", "Sin fecha límite". */
+/** "Lunes 1 dic, de 10:00 a 11:00", "Del lunes 1 dic al viernes 5 dic". Las tareas no tienen fecha: null. */
 fun cuandoLegible(k: Campos, tipo: Tipo?): String? {
+    if (tipo == Tipo.TAREA) return null
     val dia = k.dia?.let { LocalDate.ofEpochDay(it) }
     val fin = k.diaFin?.let { LocalDate.ofEpochDay(it) }
     val h1 = Formato.hora(k.horaMin)
@@ -368,7 +368,6 @@ fun cuandoLegible(k: Campos, tipo: Tipo?): String? {
     if (dia == null) return when {
         h1 != null && h2 != null -> "De $h1 a $h2"
         h1 != null -> "A las $h1"
-        tipo == Tipo.TAREA -> "Sin fecha límite"
         else -> null
     }
     val d = Formato.dia(dia)
@@ -377,7 +376,6 @@ fun cuandoLegible(k: Campos, tipo: Tipo?): String? {
         fin != null && fin != dia -> "$d, de $h1 al ${Formato.dia(fin).lowercase()}${h2?.let { " $it" } ?: ""}"
         h1 != null && h2 != null -> "$d, de $h1 a $h2"
         h1 != null -> "$d, $h1"
-        tipo == Tipo.TAREA -> "Para el ${d.lowercase()}"
         else -> d
     }
 }
@@ -493,14 +491,11 @@ fun FilaEvento(
 @Composable
 fun FilaTarea(t: Tarea, onCheck: (Boolean) -> Unit, onClick: () -> Unit) {
     val c = LocalColores.current
-    val hoy = LocalDate.now()
-    val f = t.dia?.let { LocalDate.ofEpochDay(it) }
-    val vencida = f != null && !t.hecha && f.isBefore(hoy)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.Top) {
         Box(
             Modifier.padding(top = 1.dp).size(24.dp).clip(CircleShape)
                 .background(if (t.hecha) c.acento else Color.Transparent)
-                .border(2.dp, if (vencida) c.alerta else c.acento, CircleShape)
+                .border(2.dp, c.acento, CircleShape)
                 .toggleable(value = t.hecha, role = Role.Checkbox, onValueChange = onCheck),
             contentAlignment = Alignment.Center,
         ) {
@@ -514,15 +509,6 @@ fun FilaTarea(t: Tarea, onCheck: (Boolean) -> Unit, onClick: () -> Unit) {
                 color = if (t.hecha) c.tintaSuave else c.tinta,
                 textDecoration = if (t.hecha) TextDecoration.LineThrough else null,
                 maxLines = 3, overflow = TextOverflow.Ellipsis,
-            )
-            if (f != null) Text(
-                when {
-                    vencida -> "Vencida: era para el ${Formato.dia(f).lowercase()}"
-                    f == hoy -> "Para hoy"
-                    else -> "Para el ${Formato.dia(f).lowercase()}"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (vencida) c.alerta else c.tintaSuave,
             )
             t.lugar?.let { Linea(Icons.Default.Place, it) }
         }
@@ -579,7 +565,6 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
     val entendido = Campos("", null, leido.fecha?.toEpochDay(), leido.horaMin, leido.fechaFin?.toEpochDay(), leido.horaFinMin)
     val vistaPrevia = when {
         cuando.isBlank() -> when (tipo) {
-            Tipo.TAREA -> "Sin fecha límite"
             Tipo.EVENTO -> "Sin fecha: queda para hoy"
             else -> "Queda en las notas de hoy"
         }
@@ -615,7 +600,8 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
                     lugar, { lugar = it }, label = { Text("Lugar") }, placeholder = { Text("Opcional") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                // Las tareas no tienen fecha: si algo tiene día y hora, es un evento.
+                if (tipo != Tipo.TAREA) OutlinedTextField(
                     cuando, { cuando = it },
                     label = { Text("Cuándo") },
                     placeholder = { Text("mañana de 10 a 11") },
@@ -636,7 +622,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
                     e, tipo,
                     Campos(
                         texto = texto.trim(), lugar = lugar.trim().ifEmpty { null },
-                        dia = leido.fecha?.toEpochDay(), horaMin = leido.horaMin,
+                        dia = leido.fecha?.toEpochDay().takeIf { tipo != Tipo.TAREA }, horaMin = leido.horaMin,
                         diaFin = leido.fechaFin?.toEpochDay(), horaFinMin = leido.horaFinMin,
                         persona = if (tipo == Tipo.EVENTO) deQuien else null,
                     ),

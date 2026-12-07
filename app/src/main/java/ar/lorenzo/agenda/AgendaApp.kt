@@ -122,6 +122,8 @@ class AgendaApp : Application() {
             }
         )
         Resumenes.programar(this)
+        // Las tareas ya no tienen fecha: las viejas pasan la suya al texto (una sola vez).
+        ambito.launch { runCatching { repo.quitarFechasDeTareas() } }
         actualizarWidgetsAlCambiar()
         reprogramarRecordatoriosAlCambiar()
     }

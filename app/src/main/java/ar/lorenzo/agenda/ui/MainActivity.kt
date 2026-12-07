@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -127,7 +126,6 @@ class MainActivity : ComponentActivity() {
 
 private enum class Pestania(val titulo: String, val icono: ImageVector) {
     HOY("Hoy", Icons.Default.Home),
-    TAREAS("Tareas", Icons.Default.List),
     AGENDA("Agenda", Icons.Default.DateRange),
     AJUSTES("Ajustes", Icons.Default.Settings),
 }
@@ -186,7 +184,6 @@ private fun App(vm: AgendaViewModel) {
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (Pestania.entries[pestania]) {
                 Pestania.HOY -> PantallaHoy(vm)
-                Pestania.TAREAS -> PantallaTareas(vm)
                 Pestania.AGENDA -> PantallaAgenda(vm)
                 Pestania.AJUSTES -> PantallaAjustes(vm)
             }

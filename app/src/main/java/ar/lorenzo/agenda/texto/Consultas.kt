@@ -339,6 +339,18 @@ object Formato {
     private val DIAS = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
     private val MESES = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
+    /**
+     * Texto de una tarea. Las tareas no tienen fecha: si la frase traía una ("pagar la luz antes del 15"),
+     * se escribe al final con la fecha completa, así no se pierde y no depende de cuándo se lea
+     * ("pagar la luz (para el lunes 15 dic)"). Sin fecha, el texto queda igual.
+     */
+    fun textoTarea(texto: String, fecha: LocalDate?, hoy: LocalDate): String {
+        if (fecha == null) return texto
+        val base = "${DIAS[fecha.dayOfWeek.value - 1]} ${fecha.dayOfMonth} ${MESES[fecha.monthValue - 1]}"
+        val dia = if (fecha.year != hoy.year) "$base ${fecha.year}" else base
+        return "$texto (para el $dia)"
+    }
+
     fun dia(d: LocalDate, hoy: LocalDate = LocalDate.now()): String = when (d) {
         hoy -> "Hoy"
         hoy.plusDays(1) -> "Mañana"

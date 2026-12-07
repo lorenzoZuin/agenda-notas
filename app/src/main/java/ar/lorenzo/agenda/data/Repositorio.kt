@@ -1,6 +1,7 @@
 package ar.lorenzo.agenda.data
 
 import ar.lorenzo.agenda.texto.Consulta
+import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.texto.Intencion
 import ar.lorenzo.agenda.texto.Persona
 import ar.lorenzo.agenda.texto.Personas
@@ -58,7 +59,7 @@ class Repositorio(val db: AgendaDb) {
     /** Crea el ítem del tipo indicado. Devuelve su id, o null para consultas. */
     suspend fun crear(tipo: Tipo, c: Campos, hoy: LocalDate): Long? = when (tipo) {
         Tipo.NOTA -> notas.insert(Nota(dia = c.dia ?: hoy.toEpochDay(), texto = c.texto, lugar = c.lugar))
-        Tipo.TAREA -> tareas.insert(Tarea(texto = c.texto, lugar = c.lugar, dia = c.dia))
+        Tipo.TAREA -> tareas.insert(Tarea(texto = Formato.textoTarea(c.texto, c.dia?.let(LocalDate::ofEpochDay), hoy), lugar = c.lugar))
         Tipo.EVENTO -> eventos.insert(
             Evento(
                 titulo = c.texto, lugar = c.lugar, dia = c.dia ?: hoy.toEpochDay(), horaMin = c.horaMin,
@@ -134,7 +135,7 @@ class Repositorio(val db: AgendaDb) {
             Tipo.NOTA -> notas.get(id)?.let {
                 notas.update(it.copy(texto = c.texto, lugar = c.lugar, dia = c.dia ?: it.dia))
             }
-            Tipo.TAREA -> tareas.get(id)?.let { tareas.update(it.copy(texto = c.texto, lugar = c.lugar, dia = c.dia)) }
+            Tipo.TAREA -> tareas.get(id)?.let { tareas.update(it.copy(texto = c.texto, lugar = c.lugar, dia = null)) }
             Tipo.EVENTO -> eventos.get(id)?.let {
                 val dia = c.dia ?: it.dia
                 eventos.update(
@@ -200,6 +201,16 @@ class Repositorio(val db: AgendaDb) {
                 val texto = Respondedor.responder(q, ev.map { it.item() }, ta.map { it.item() }, no.map { it.item() }, hoy, ahoraMin)
                 RespuestaConsulta(ev, ta, no, texto)
             }
+        }
+    }
+
+    /**
+     * Las tareas ya no tienen fecha (dic 2026). Las que se guardaron antes con una la pasan al texto
+     * ("pagar la luz (para el lunes 15 dic)") y quedan sin fecha. Se corre al abrir la app; la segunda vez no hace nada.
+     */
+    suspend fun quitarFechasDeTareas(hoy: LocalDate = LocalDate.now()) {
+        tareas.conFecha().forEach { t ->
+            tareas.update(t.copy(texto = Formato.textoTarea(t.texto, t.fecha, hoy), dia = null))
         }
     }
 

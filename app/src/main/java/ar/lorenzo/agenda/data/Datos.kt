@@ -33,7 +33,10 @@ data class Tarea(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val texto: String,
     val lugar: String? = null,
-    /** Fecha límite opcional. */
+    /**
+     * Ya no se usa: desde dic 2026 las tareas no tienen fecha (si algo tiene día y hora, es un evento).
+     * Queda en la tabla para no migrar la base; si la frase traía una fecha, va escrita en el texto.
+     */
     val dia: Long? = null,
     val hecha: Boolean = false,
     val creadaEn: Long = System.currentTimeMillis(),
@@ -111,14 +114,19 @@ interface NotaDao {
 
 @Dao
 interface TareaDao {
-    @Query("SELECT * FROM tareas WHERE hecha = 0 ORDER BY dia IS NULL, dia, creadaEn")
+    /** Las pendientes, la más nueva primero. */
+    @Query("SELECT * FROM tareas WHERE hecha = 0 ORDER BY creadaEn DESC")
     fun pendientes(): Flow<List<Tarea>>
 
     @Query("SELECT * FROM tareas WHERE hecha = 1 ORDER BY hechaEn DESC LIMIT 50")
     fun hechas(): Flow<List<Tarea>>
 
-    @Query("SELECT * FROM tareas WHERE hecha = 0 ORDER BY dia IS NULL, dia, creadaEn")
+    @Query("SELECT * FROM tareas WHERE hecha = 0 ORDER BY creadaEn DESC")
     suspend fun pendientesLista(): List<Tarea>
+
+    /** Tareas que todavía tienen la fecha de antes (para pasarla al texto una sola vez). */
+    @Query("SELECT * FROM tareas WHERE dia IS NOT NULL")
+    suspend fun conFecha(): List<Tarea>
 
     @Query("SELECT * FROM tareas WHERE id = :id")
     suspend fun get(id: Long): Tarea?

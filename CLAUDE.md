@@ -32,7 +32,7 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 | `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v3 (`Evento.calId`, migración 1→2; `Evento.persona`, migración 2→3). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
 | `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`), `Horario` (inicio/fin en ms) y `Avisos` (cuándo avisar cada evento); los dos últimos, Kotlin puro con tests. |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
-| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar; en el mes, tocar un día solo lo elige y muestra abajo eventos, pendientes con fecha y notas, que se editan desde ahí; debajo, botones Evento, Tarea y Nota para cargar en esa fecha; tocar un día vacío no abre nada), `Pantallas` (Tareas, Ajustes), `PersonasUi` (Ajustes > Personas, selector "De" del editor y `LocalPersonas` para pintar los eventos de otros), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
+| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar; en el mes, tocar un día solo lo elige y muestra abajo eventos y notas, que se editan desde ahí; debajo, botones Evento y Nota para cargar en esa fecha; tocar un día vacío no abre nada), `Pantallas` (Ajustes), `PersonasUi` (Ajustes > Personas, selector "De" del editor y `LocalPersonas` para pintar los eventos de otros), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
 | `widget/` | Widgets Glance: `CapturaWidget` (barra delgada con "Dictar", "Escribir", "Tarea" y "Nota"; los dos últimos abren el editor para crear directo, sin IA; si el widget mide menos de 340 dp quedan solo los íconos) y `PendientesWidget` ("Tu día", 4×2: mosaico Bento de agenda, pendientes y notas; solo salen los bloques con algo y se reparten el lugar según cuántas filas tiene cada uno: con tres, el más cargado va a lo ancho y los otros dos abajo; si no queda nada hoy, la agenda muestra el próximo día con eventos y su fecha como título; el círculo marca la tarea como hecha). Los dos siguen el tema de Ajustes con `PaletaWidget` (mismos roles que `Colores`). Se redibujan al cambiar tareas, eventos, notas o el tema, a las 8:00 y cada 30 min. |
 | `act/` | `Actualizador`: Ajustes > Actualizar app. Lee la release `agenda` por la API de GitHub (build = número en el título "Agenda (build N)", igual al `versionCode`), baja `agenda.apk` al caché (sigue la redirección sin el token) y abre el instalador con un `FileProvider` (`${applicationId}.archivos`). |
 | `diag/` | `Casos.kt`: 31 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
@@ -80,6 +80,16 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
   renombrar). En el editor se elige a mano ("De: Vos / Cata"). Se ven en las mismas pantallas con su color y "de Cata";
   en Google Calendar con la clave de color de evento más parecida. Al agregar una persona, los eventos sin dueño
   que ya la nombraban pasan a ser suyos; al borrarla vuelven a ser tuyos. Las personas se guardan en las preferencias.
+- **Tareas sin fecha** (dic 2026): se sacó la pestaña Tareas; las pendientes viven en Hoy (bloque a lo ancho,
+  la más nueva primero, las primeras 7 y "Ver todas", y "Ver hechas" para deshacer). Si algo tiene día y hora, es un
+  evento. Si la frase de una tarea trae fecha, se escribe al final del texto con la fecha completa
+  (`Formato.textoTarea`: "pagar la luz (para el martes 15 dic)") y `Tarea.dia` queda en null; la columna sigue en la
+  tabla para no migrar la base. Las tareas viejas con fecha se convierten igual al abrir la app
+  (`Repositorio.quitarFechasDeTareas`). El editor no muestra "Cuándo" para tareas, el mes ya no las lista, el widget
+  muestra todas las pendientes y el resumen de la mañana solo dice cuántas quedan.
+- **Próximo** (dic 2026): pestañas Noticias y Promos, alimentadas por un servidor casero en Python + FastAPI
+  (scraping de páginas oficiales de promos, RSS de noticias, LLM para extraer y resumir). Pestañas previstas:
+  Hoy, Agenda, Noticias, Promos y Ajustes.
 - Si el día de la semana no coincide con la fecha ("jueves 8 de diciembre" y era martes) se avisa en la tarjeta.
 
 ## Identidad visual (ver `ui/Tema.kt`)
@@ -107,7 +117,7 @@ afuera de la familia. Contraste: tinta 12:1 sobre cualquier bloque, tinta suave 
 Los colores van por rol en `Colores` (`fondo`, `bloque`, `acento`, `destacado`, `bloqueTareas`, …), nunca
 fijos en las pantallas. Hoy (`ui/Hoy.kt`): arriba el bloque de la fecha con el número grande, al lado
 "Ahora sigue" y la franja del día (8 a 22, con los eventos como bloques y una marca de la hora actual);
-debajo la agenda, y pendientes y notas lado a lado. Fuentes variables en `res/font` (peso por variación).
+debajo la agenda, y después pendientes y notas, cada uno a lo ancho. Fuentes variables en `res/font` (peso por variación).
 Evitar: emojis, etiquetas en mayúsculas, separadores " · ", sombras, bordes en los bloques y colores
 dinámicos del sistema.
 

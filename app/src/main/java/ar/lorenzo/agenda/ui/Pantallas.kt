@@ -71,47 +71,6 @@ import androidx.compose.material3.CircularProgressIndicator
 
 private val MARGEN = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)
 
-// ---------------------------------------------------------------- Tareas
-
-@Composable
-fun PantallaTareas(vm: AgendaViewModel) {
-    val c = LocalColores.current
-    val pendientes by vm.pendientes.collectAsState()
-    val hechas by vm.hechas.collectAsState()
-    var verHechas by remember { mutableStateOf(false) }
-    val hoy = LocalDate.now().toEpochDay()
-    val grupos = listOf(
-        "Vencidas" to pendientes.filter { it.dia != null && it.dia < hoy },
-        "Para hoy" to pendientes.filter { it.dia == hoy },
-        "Más adelante" to pendientes.filter { it.dia != null && it.dia > hoy },
-        "Sin fecha" to pendientes.filter { it.dia == null },
-    ).filter { it.second.isNotEmpty() }
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = MARGEN) {
-        item {
-            Text("Tareas", style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.tinta)
-            Text(
-                if (pendientes.isEmpty()) "Nada pendiente." else "${pendientes.size} pendiente${if (pendientes.size == 1) "" else "s"}",
-                style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
-            )
-        }
-        grupos.forEach { (titulo, lista) ->
-            item { Seccion(titulo, "${lista.size}") }
-            items(lista, key = { "t${it.id}" }) { t ->
-                FilaTarea(t, onCheck = { vm.marcar(t, it) }) { vm.editando = Edicion(Tipo.TAREA, t.id) }
-            }
-        }
-        if (hechas.isNotEmpty()) item {
-            TextButton(onClick = { verHechas = !verHechas }, modifier = Modifier.padding(top = 20.dp), contentPadding = PaddingValues(0.dp)) {
-                Text(if (verHechas) "Ocultar las hechas" else "Ver las hechas (${hechas.size})")
-            }
-        }
-        if (verHechas) items(hechas, key = { "h${it.id}" }) { t ->
-            FilaTarea(t, onCheck = { vm.marcar(t, it) }) { vm.editando = Edicion(Tipo.TAREA, t.id) }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Ajustes
 
 @Composable
@@ -209,7 +168,7 @@ fun PantallaAjustes(vm: AgendaViewModel) {
             style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
         )
         FilaResumen(
-            vm, Resumenes.MANANA, "A la mañana", "Lo que tenés hoy, con las tareas vencidas",
+            vm, Resumenes.MANANA, "A la mañana", "Lo que tenés hoy y cuántas tareas te quedan",
             vm.resumenManana, vm.horaManana,
         )
         FilaResumen(vm, Resumenes.NOCHE, "A la noche", "Lo que tenés mañana", vm.resumenNoche, vm.horaNoche)

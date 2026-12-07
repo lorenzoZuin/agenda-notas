@@ -144,9 +144,7 @@ class PendientesWidget : GlanceAppWidget() {
         }
         val tareas = Seccion(
             Clase.TAREAS, "Pendientes",
-            repo.tareas.pendientesLista()
-                .filter { it.dia == null || it.dia <= d }
-                .map { Fila(it.texto, detalle = it.lugar, etiqueta = if (it.dia != null && it.dia < d) "vencida" else null, tareaId = it.id) },
+            repo.tareas.pendientesLista().map { Fila(it.texto, detalle = it.lugar, tareaId = it.id) },
         )
         // Las notas de hoy, la más nueva primero.
         val notas = Seccion(Clase.NOTAS, "Notas", repo.notas.enRango(d, d).reversed().map { Fila(it.texto, detalle = it.lugar) })

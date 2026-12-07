@@ -16,7 +16,6 @@ import ar.lorenzo.agenda.AgendaApp
 import ar.lorenzo.agenda.R
 import ar.lorenzo.agenda.app
 import ar.lorenzo.agenda.data.Evento
-import ar.lorenzo.agenda.data.Tarea
 import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -83,10 +82,9 @@ object Resumenes {
         val dia = if (tipo == MANANA) hoy else hoy.plusDays(1)
         val d = dia.toEpochDay()
         val eventos = repo.eventos.enRango(d, d)
-        val pendientes = repo.tareas.pendientesLista()
-        val tareas = pendientes.filter { t -> t.dia != null && (t.dia == d || (tipo == MANANA && t.dia < d)) }
-        val sinFecha = if (tipo == MANANA) pendientes.count { it.dia == null } else 0
-        val (titulo, lineas) = armar(tipo, dia, eventos, tareas, sinFecha)
+        // Las tareas no tienen fecha: a la mañana se recuerda cuántas hay pendientes.
+        val pendientes = if (tipo == MANANA) repo.tareas.pendientesLista().size else 0
+        val (titulo, lineas) = armar(tipo, dia, eventos, pendientes)
 
         val abrir = PendingIntent.getActivity(
             context, if (tipo == MANANA) 20 else 21,
@@ -109,17 +107,13 @@ object Resumenes {
     }
 
     /** Título y líneas del resumen. Público para poder probarlo sin Android. */
-    fun armar(tipo: String, dia: LocalDate, eventos: List<Evento>, tareas: List<Tarea>, sinFecha: Int): Pair<String, List<String>> {
+    fun armar(tipo: String, dia: LocalDate, eventos: List<Evento>, pendientes: Int): Pair<String, List<String>> {
         val cuando = if (tipo == MANANA) "Hoy" else "Mañana"
-        if (eventos.isEmpty() && tareas.isEmpty()) {
-            val extra = if (sinFecha > 0) listOf("Tenés ${plural(sinFecha, "tarea", "tareas")} sin fecha.") else emptyList()
+        if (eventos.isEmpty()) {
+            val extra = if (pendientes > 0) listOf("Tenés ${plural(pendientes, "tarea pendiente", "tareas pendientes")}.") else emptyList()
             return "$cuando no tenés nada agendado" to extra.ifEmpty { listOf("Día libre.") }
         }
-        val partes = listOfNotNull(
-            eventos.size.takeIf { it > 0 }?.let { plural(it, "evento", "eventos") },
-            tareas.size.takeIf { it > 0 }?.let { plural(it, "tarea", "tareas") },
-        )
-        val titulo = "$cuando: ${partes.joinToString(" y ")}"
+        val titulo = "$cuando: ${plural(eventos.size, "evento", "eventos")}"
         val lineas = mutableListOf<String>()
         eventos.sortedWith(compareBy({ it.dia >= dia.toEpochDay() }, { it.horaMin == null }, { it.horaMin })).forEach { e ->
             val hora = when {
@@ -131,11 +125,7 @@ object Resumenes {
             }
             lineas += "$hora  ${e.titulo}" + (e.lugar?.let { ", en $it" } ?: "")
         }
-        tareas.forEach { t ->
-            val vencida = t.dia != null && t.dia < dia.toEpochDay()
-            lineas += (if (vencida) "Vencida: " else "Tarea: ") + t.texto
-        }
-        if (sinFecha > 0) lineas += "Además, ${plural(sinFecha, "tarea", "tareas")} sin fecha"
+        if (pendientes > 0) lineas += "Además, ${plural(pendientes, "tarea pendiente", "tareas pendientes")}"
         val max = 7
         return titulo to if (lineas.size > max) lineas.take(max - 1) + "y ${lineas.size - (max - 1)} más" else lineas
     }

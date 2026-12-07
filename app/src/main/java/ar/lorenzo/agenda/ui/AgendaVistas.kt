@@ -349,9 +349,9 @@ private fun Chip(e: Evento, fondo: Color, tinta: Color, ver: (Evento?) -> Unit, 
 // ---------------------------------------------------------------- Mes
 
 /**
- * Tocar un día lo elige y muestra abajo lo que tiene (eventos, pendientes con esa fecha y notas);
- * se edita desde esa lista. Debajo, tres botones cargan a mano un evento, una tarea o una nota
- * en esa fecha. En la grilla los eventos solo se muestran.
+ * Tocar un día lo elige y muestra abajo lo que tiene (eventos y notas); se edita desde esa lista.
+ * Debajo, dos botones cargan a mano un evento o una nota en esa fecha (las tareas no tienen fecha:
+ * viven en Hoy). En la grilla los eventos solo se muestran.
  */
 @Composable
 private fun VistaMes(
@@ -366,7 +366,6 @@ private fun VistaMes(
     val fin = inicio.plusDays(semanas * 7L - 1)
     val eventos by remember(inicio) { vm.repo.eventos.enRangoFlow(inicio.toEpochDay(), fin.toEpochDay()) }.collectAsState(emptyList())
     val notas by remember(inicio) { vm.repo.notas.enRangoFlow(inicio.toEpochDay(), fin.toEpochDay()) }.collectAsState(emptyList())
-    val pendientes by vm.pendientes.collectAsState()
     val nuevo: (Tipo, LocalDate) -> Unit = { t, d -> vm.editando = Edicion.nueva(t, d) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
@@ -385,7 +384,7 @@ private fun VistaMes(
                         val esHoy = d == hoy
                         val sel = d == elegido
                         val delDia = eventos.filter { it.ocupa(d) }
-                        val otros = pendientes.count { it.dia == e } + notas.count { it.dia == e }
+                        val otros = notas.count { it.dia == e }
                         Column(
                             Modifier.weight(1f).height(82.dp).padding(1.dp).clip(RoundedCornerShape(10.dp))
                                 .background(if (sel) c.acentoSuave else Color.Transparent)
@@ -411,7 +410,7 @@ private fun VistaMes(
                             delDia.take(2).forEach { ev -> ChipMes(ev) }
                             val mas = (delDia.size - 2).coerceAtLeast(0)
                             if (mas > 0) Text("+$mas", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.tintaSuave)
-                            // Pendientes y notas del día: un punto, para saber que hay algo más.
+                            // Notas del día: un punto, para saber que hay algo más.
                             if (otros > 0 && mas == 0) Box(Modifier.padding(top = 1.dp).size(5.dp).clip(CircleShape).background(c.tintaSuave))
                         }
                     }
@@ -421,7 +420,6 @@ private fun VistaMes(
         // Lo del día elegido
         val ep = elegido.toEpochDay()
         val delElegido = eventos.filter { it.ocupa(elegido) }
-        val tareasDia = pendientes.filter { it.dia == ep }
         val notasDia = notas.filter { it.dia == ep }
         Text(
             Formato.diaLargo(elegido, hoy).replaceFirstChar { it.uppercase() },
@@ -429,12 +427,8 @@ private fun VistaMes(
             modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 4.dp),
         )
         Column(Modifier.padding(horizontal = 10.dp)) {
-            if (delElegido.isEmpty() && tareasDia.isEmpty() && notasDia.isEmpty()) Vacio("Nada agendado este día.")
+            if (delElegido.isEmpty() && notasDia.isEmpty()) Vacio("Nada agendado este día.")
             delElegido.forEach { e -> FilaEvento(e, elegido, onVer = ver) { editar(e) } }
-            if (tareasDia.isNotEmpty()) {
-                Subtitulo("Pendientes")
-                tareasDia.forEach { t -> FilaTarea(t, onCheck = { vm.marcar(t, it) }) { vm.editando = Edicion(Tipo.TAREA, t.id) } }
-            }
             if (notasDia.isNotEmpty()) {
                 Subtitulo("Notas")
                 notasDia.forEach { n -> FilaNota(n) { vm.editando = Edicion(Tipo.NOTA, n.id) } }
@@ -468,12 +462,12 @@ private fun Subtitulo(texto: String) {
     )
 }
 
-/** Tres bloques para cargar a mano un evento, una tarea o una nota (los mismos de la barra de captura). */
+/** Bloques para cargar a mano un evento o una nota en el día elegido (las tareas se cargan desde la barra, sin fecha). */
 @Composable
 private fun BotonesNuevo(onElegir: (Tipo) -> Unit) {
     val c = LocalColores.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Tipo.EVENTO to c.bloqueEventos, Tipo.TAREA to c.bloqueTareas, Tipo.NOTA to c.bloqueNotas).forEach { (t, fondo) ->
+        listOf(Tipo.EVENTO to c.bloqueEventos, Tipo.NOTA to c.bloqueNotas).forEach { (t, fondo) ->
             Box(
                 Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(16.dp)).background(fondo)
                     .clickable(onClickLabel = "Nuevo ${t.etiqueta.lowercase()}") { onElegir(t) },

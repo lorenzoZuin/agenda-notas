@@ -26,6 +26,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -58,8 +63,8 @@ val MESES = listOf(
     "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 )
 
-/** Cuántas tareas se muestran en el bloque de pendientes antes de resumir el resto. */
-private const val MAX_TAREAS = 5
+/** Cuántas tareas se muestran en el bloque de pendientes antes de "Ver todas". */
+private const val MAX_TAREAS = 7
 
 private val Esquina = RoundedCornerShape(22.dp)
 
@@ -116,13 +121,11 @@ fun PantallaHoy(vm: AgendaViewModel) {
     val eventos by vm.eventosDia.collectAsState()
     val notas by vm.notasDia.collectAsState()
     val pendientes by vm.pendientes.collectAsState()
+    val hechas by vm.hechas.collectAsState()
     val recientes by vm.recientes.collectAsState()
     val hoy = LocalDate.now()
     val ahora = minutoActual()
     val esHoy = dia == hoy
-    val tareas = pendientes.filter { t ->
-        if (esHoy) t.dia == null || t.dia <= hoy.toEpochDay() else t.dia == dia.toEpochDay()
-    }
     val prox = proximo(eventos, dia, hoy, ahora)
 
     LazyColumn(
@@ -141,12 +144,9 @@ fun PantallaHoy(vm: AgendaViewModel) {
         }
         items(recientes, key = { "c${it.id}" }) { cap -> TarjetaCaptura(vm, cap) }
         item { BloqueAgenda(vm, eventos, dia, prox?.id) }
-        item {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BloqueTareas(vm, tareas, esHoy, Modifier.weight(1f).fillMaxHeight())
-                BloqueNotas(vm, notas, esHoy, Modifier.weight(1f).fillMaxHeight())
-            }
-        }
+        // Las tareas no tienen fecha: siempre se ven todas las pendientes, sea cual sea el día elegido.
+        item { BloqueTareas(vm, pendientes, hechas, Modifier.fillMaxWidth()) }
+        item { BloqueNotas(vm, notas, esHoy, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -346,40 +346,70 @@ private fun FilaEventoBento(e: Evento, dia: LocalDate, resaltado: Boolean, barra
     }
 }
 
+/**
+ * Todas las tareas pendientes, la más nueva primero. Sin fechas: si algo tiene día y hora, es un evento.
+ * Con muchas, se ven las primeras [MAX_TAREAS] y "Ver todas"; abajo, "Ver hechas" para deshacer alguna.
+ */
 @Composable
-private fun BloqueTareas(vm: AgendaViewModel, tareas: List<Tarea>, esHoy: Boolean, modifier: Modifier) {
+private fun BloqueTareas(vm: AgendaViewModel, pendientes: List<Tarea>, hechas: List<Tarea>, modifier: Modifier) {
     val c = LocalColores.current
-    val hoy = LocalDate.now().toEpochDay()
-    Column(modifier.clip(Esquina).background(c.bloqueTareas).padding(start = 14.dp, end = 10.dp, top = 14.dp, bottom = 10.dp)) {
-        TituloBloque("Pendientes", tareas.size, c.tinta)
-        if (tareas.isEmpty()) {
-            Text(if (esHoy) "No tenés nada pendiente." else "Nada para este día.", style = MaterialTheme.typography.bodySmall, color = c.tinta)
+    var verTodas by rememberSaveable { mutableStateOf(false) }
+    var verHechas by rememberSaveable { mutableStateOf(false) }
+    val visibles = if (verTodas) pendientes else pendientes.take(MAX_TAREAS)
+    Column(modifier.clip(Esquina).background(c.bloqueTareas).padding(start = 14.dp, end = 10.dp, top = 14.dp, bottom = 8.dp)) {
+        TituloBloque("Pendientes", pendientes.size, c.tinta)
+        if (pendientes.isEmpty()) {
+            Text("No tenés nada pendiente.", style = MaterialTheme.typography.bodySmall, color = c.tinta)
         }
-        tareas.take(MAX_TAREAS).forEach { t ->
-            val vencida = t.dia != null && t.dia < hoy
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .clickable { vm.editando = Edicion(Tipo.TAREA, t.id) }.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Box(
-                    Modifier.size(20.dp).clip(CircleShape).border(2.dp, c.tinta, CircleShape)
-                        .toggleable(value = false, role = Role.Checkbox, onValueChange = { vm.marcar(t, true) }),
-                )
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(t.texto, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = c.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    when {
-                        vencida -> Text("vencida", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = c.alerta)
-                        t.dia == hoy -> Text("vence hoy", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = c.alerta)
-                    }
-                }
+        visibles.forEach { t -> FilaTareaBento(vm, t) }
+        Row {
+            if (pendientes.size > MAX_TAREAS) {
+                EnlaceBloque(if (verTodas) "Ver menos" else "Ver todas (${pendientes.size})") { verTodas = !verTodas }
+            }
+            Spacer(Modifier.weight(1f))
+            if (hechas.isNotEmpty()) {
+                EnlaceBloque(if (verHechas) "Ocultar hechas" else "Ver hechas (${hechas.size})") { verHechas = !verHechas }
             }
         }
-        if (tareas.size > MAX_TAREAS) {
-            Text("y ${tareas.size - MAX_TAREAS} más en Tareas", style = MaterialTheme.typography.labelSmall, color = c.tinta, modifier = Modifier.padding(top = 4.dp))
+        if (verHechas) hechas.forEach { t -> FilaTareaBento(vm, t) }
+    }
+}
+
+@Composable
+private fun FilaTareaBento(vm: AgendaViewModel, t: Tarea) {
+    val c = LocalColores.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .clickable { vm.editando = Edicion(Tipo.TAREA, t.id) }.padding(vertical = 7.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier.padding(top = 1.dp).size(20.dp).clip(CircleShape)
+                .background(if (t.hecha) c.tinta else Color.Transparent)
+                .border(2.dp, c.tinta, CircleShape)
+                .toggleable(value = t.hecha, role = Role.Checkbox, onValueChange = { vm.marcar(t, it) }),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (t.hecha) Icon(Icons.Default.Check, "Hecha", Modifier.size(14.dp), tint = c.bloqueTareas)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                t.texto, style = MaterialTheme.typography.bodyMedium, color = if (t.hecha) c.tintaSuave else c.tinta,
+                textDecoration = if (t.hecha) TextDecoration.LineThrough else null,
+                maxLines = 3, overflow = TextOverflow.Ellipsis,
+            )
+            t.lugar?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
+}
+
+@Composable
+private fun EnlaceBloque(texto: String, onClick: () -> Unit) {
+    Text(
+        texto, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = LocalColores.current.tinta,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
+    )
 }
 
 @Composable

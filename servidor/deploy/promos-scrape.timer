@@ -1,0 +1,12 @@
+[Unit]
+Description=Scrapeo de promos todos los días a la madrugada
+
+[Timer]
+# 05:40 hora del servidor; las promos del día suelen estar publicadas desde la noche anterior
+OnCalendar=*-*-* 05:40:00
+# Si el servidor estaba apagado a esa hora, corre apenas prende
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

@@ -3,6 +3,9 @@ name: Compilar Agenda
 on:
   push:
     branches: [main]
+    # El servidor de promos y noticias no toca el APK
+    paths-ignore:
+      - "servidor/**"
   workflow_dispatch:
 
 permissions:

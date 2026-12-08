@@ -1,0 +1,79 @@
+# De dónde salen las promos.
+#
+# Hay dos tipos de fuente:
+#   1. Páginas oficiales de cada marca (urls).
+#   2. Guías de medios: notas tipo "descuentos en nafta de diciembre" que se buscan en
+#      los RSS de `guias.feeds` por palabras del título (`palabras` de cada marca).
+#
+# Cada promo guarda de qué fuente salió. Si la misma promo aparece en las dos,
+# queda la oficial.
+#
+# Para probar una marca sin guardar nada:
+#   python -m app.cli probar shell --llm
+#   python -m app.cli guias           # qué notas encontró en los RSS y para qué marcas
+
+guias:
+  # Solo notas publicadas en los últimos N días
+  dias_max: 35
+  # Cuántas notas (las más nuevas) se leen por marca
+  notas_por_marca: 2
+  # El título tiene que nombrar la marca (o su rubro) y además una de estas palabras
+  palabras_promo: [descuento, descuentos, promo, promociones, ahorrar, ahorro, reintegro, reintegros, beneficios]
+  feeds:
+    - nombre: iProfesional
+      urls:
+        - https://www.iprofesional.com/rss/energia
+        - https://www.iprofesional.com/rss/finanzas
+        - https://www.iprofesional.com/rss/economia
+        - https://www.iprofesional.com/rss/home
+
+marcas:
+  ypf:
+    nombre: YPF
+    rubro: combustible
+    paquete_android: com.ypf.app
+    # ServiClub no publica descuentos de combustible (solo canje de puntos y sorteos), y
+    # los de la App YPF no tienen página propia: por ahora salen de las guías.
+    urls: []
+    # Por rubro y no por marca: "YPF congela el precio de la garrafa y da 10% de descuento" no es de nafta
+    palabras: [nafta, naftas, combustible, combustibles]
+
+  shell:
+    nombre: Shell
+    rubro: combustible
+    paquete_android: com.raizen.shellbox
+    urls:
+      # shellbox.ar redirige acá. Las promos se cargan con JavaScript.
+      - url: https://shellbox.shell.com.ar/beneficios/
+        render: true
+    palabras: [nafta, naftas, combustible, combustibles]
+
+  carrefour:
+    nombre: Carrefour
+    rubro: supermercado
+    paquete_android: com.carrefour.ar
+    urls:
+      # Sin JavaScript solo se lee el banner principal.
+      - url: https://www.carrefour.com.ar/promociones-bancarias
+        render: true
+    palabras: [carrefour, supermercado, supermercados]
+
+  farmacity:
+    nombre: Farmacity
+    rubro: farmacia
+    paquete_android: com.farmacity.app
+    urls:
+      # Página de medios de pago; dice que hay promos todos los días pero hay que ver
+      # si con JavaScript aparecen. Si no, quedan solo las guías.
+      - url: https://www.farmacity.com/farmacity/medios-de-pago
+        render: true
+    palabras: [farmacity, farmacia, farmacias]
+
+  # La Celeste (panadería) publica sus beneficios solo dentro de su app y las guías no la
+  # cubren. Sus promos se cargan a mano con POST /promos/manual.
+  la-celeste:
+    nombre: La Celeste
+    rubro: panaderia
+    paquete_android: null
+    urls: []
+    palabras: []

@@ -87,9 +87,11 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
   tabla para no migrar la base. Las tareas viejas con fecha se convierten igual al abrir la app
   (`Repositorio.quitarFechasDeTareas`). El editor no muestra "Cuándo" para tareas, el mes ya no las lista, el widget
   muestra todas las pendientes y el resumen de la mañana solo dice cuántas quedan.
-- **Próximo** (dic 2026): pestañas Noticias y Promos, alimentadas por un servidor casero en Python + FastAPI
-  (scraping de páginas oficiales de promos, RSS de noticias, LLM para extraer y resumir). Pestañas previstas:
-  Hoy, Agenda, Noticias, Promos y Ajustes.
+- **Servidor casero** (`servidor/`, dic 2026): Python + FastAPI + SQLite en `lolo@192.168.0.24`, ver
+  `servidor/README.md`. Junta promos de páginas oficiales y de guías de medios (RSS de iProfesional; las
+  oficiales casi no traen promos en texto), las extrae con un LLM y las sirve en `GET /promos/hoy`. Después
+  se suman las noticias. Pestañas previstas en la app: Hoy, Agenda, Noticias, Promos y Ajustes.
+  Los cambios en `servidor/` no disparan el CI del APK (`paths-ignore`).
 - Si el día de la semana no coincide con la fecha ("jueves 8 de diciembre" y era martes) se avisa en la tarjeta.
 
 ## Identidad visual (ver `ui/Tema.kt`)

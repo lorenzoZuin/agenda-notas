@@ -12,6 +12,7 @@ import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.proc.Procesador
 import ar.lorenzo.agenda.proc.Recordatorios
 import ar.lorenzo.agenda.proc.Resumenes
+import ar.lorenzo.agenda.srv.Servidor
 import ar.lorenzo.agenda.texto.Persona
 import ar.lorenzo.agenda.texto.Personas
 import ar.lorenzo.agenda.widget.CapturaWidget
@@ -78,6 +79,21 @@ class Ajustes(context: Context) {
         return id
     }
 
+    /** Dirección del servidor casero ("192.168.0.24:8077"); vacía = sin promos ni noticias. */
+    var servidorUrl: String
+        get() = p.getString("servidorUrl", "")!!
+        set(v) = p.edit().putString("servidorUrl", v.trim()).apply()
+
+    /** El API_TOKEN del .env del servidor. */
+    var servidorToken: String
+        get() = p.getString("servidorToken", "")!!
+        set(v) = p.edit().putString("servidorToken", v.trim()).apply()
+
+    /** Marcas de promos a mostrar, separadas por coma ("ypf,shell"); vacío = todas. */
+    var marcasPromos: String
+        get() = p.getString("marcasPromos", "")!!
+        set(v) = p.edit().putString("marcasPromos", v.trim()).apply()
+
     /** Minutos de anticipación del recordatorio de cada evento con hora; 0 = sin recordatorios. */
     var anticipacionAviso: Int
         get() = p.getInt("anticipacionAviso", Avisos.POR_DEFECTO)
@@ -98,6 +114,9 @@ class AgendaApp : Application() {
         private set
     lateinit var calendario: Calendario
         private set
+    /** Servidor casero: promos y noticias del día. */
+    lateinit var servidor: Servidor
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -107,6 +126,7 @@ class AgendaApp : Application() {
         repo.espejo = calendario
         motor = Motor(this, ajustes)
         procesador = Procesador(repo, motor) { ajustes.personas }
+        servidor = Servidor(this, ajustes)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CANAL_PROCESO, "Procesando capturas", NotificationManager.IMPORTANCE_LOW)

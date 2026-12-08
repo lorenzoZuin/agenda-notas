@@ -1,0 +1,53 @@
+# Fuentes de noticias (RSS). Se leen las notas de las últimas `horas` horas.
+#
+#   ambito: nacional | internacional. Las internacionales vienen en inglés: el LLM escribe
+#           título y resumen en español y el link va a la nota original.
+#
+# Elegidas por Lorenzo (dic 2026): Infobae, TN y Cadena 3 para Argentina; para el mundo,
+# agencias y medios lo más neutrales posible (Reuters, BBC World, NYT World).
+# Las secciones de deportes, policiales y espectáculos no se leen.
+#
+# Para probar: python -m app.cli noticias --ver   (corre y muestra lo elegido, sin el timer)
+
+horas: 30
+# Puntaje mínimo (1 a 5) para mostrar una noticia
+puntaje_minimo: 4
+# Máximo de noticias por bloque en la app
+maximo_por_categoria: 5
+# Cuántos grupos de noticias se mandan al LLM por llamada
+grupos_por_llamada: 40
+
+feeds:
+  - nombre: Infobae
+    ambito: nacional
+    url: https://www.infobae.com/arc/outboundfeeds/rss/category/politica/
+  - nombre: Infobae
+    ambito: nacional
+    url: https://www.infobae.com/arc/outboundfeeds/rss/category/economia/
+  - nombre: Infobae
+    ambito: internacional
+    url: https://www.infobae.com/arc/outboundfeeds/rss/category/america/
+  - nombre: TN
+    ambito: nacional
+    url: https://tn.com.ar/rss.xml
+  # Cadena 3 no tiene RSS propio: búsqueda de Google News limitada a su sitio
+  - nombre: Cadena 3
+    ambito: nacional
+    url: https://news.google.com/rss/search?q=when:1d+site:cadena3.com&hl=es-419&gl=AR&ceid=AR:es-419
+  # Reuters no tiene RSS oficial: búsqueda de Google News limitada a su sección World
+  - nombre: Reuters
+    ambito: internacional
+    url: https://news.google.com/rss/search?q=when:1d+site:reuters.com/world&hl=en-US&gl=US&ceid=US:en
+  - nombre: BBC
+    ambito: internacional
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+  - nombre: NYT
+    ambito: internacional
+    url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml
+
+# Si el link o el título tienen alguna de estas palabras, la nota ni se manda al LLM.
+excluir:
+  urls: [/deportes/, /deporte/, /futbol/, /policiales/, /policial/, /espectaculos/, /show/, /famosos/,
+         /horoscopo/, /sport/, /entretenimiento/, /tendencias/, /gente/, /teleshow/, /recetas/]
+  titulos: [horoscopo, horóscopo, quiniela, futbol, fútbol, river, boca, "premier league", "copa libertadores",
+            receta, famosos, "gran hermano", wordle]

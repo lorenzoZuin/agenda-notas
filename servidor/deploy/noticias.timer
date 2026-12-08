@@ -1,0 +1,12 @@
+[Unit]
+Description=Noticias a la mañana y a la tarde
+
+[Timer]
+# Antes de que la app las baje (07:00) y otra vez a la tarde
+OnCalendar=*-*-* 06:15:00
+OnCalendar=*-*-* 18:15:00
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

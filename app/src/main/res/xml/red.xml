@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    El servidor casero (promos y noticias) se sirve por HTTP en la red de casa o por Tailscale
+    (192.168.x.x, 100.x.x.x). Android bloquea HTTP sin cifrar por defecto; acá se permite.
+    GitHub y lo demás siguen yendo por HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

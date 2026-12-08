@@ -32,7 +32,8 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 | `data/` | Room: `Nota`, `Tarea`, `Evento`, `Captura`. Fechas como *epoch day* (`Long`), horas como minutos desde medianoche (`Int`). Base v3 (`Evento.calId`, migración 1→2; `Evento.persona`, migración 2→3). `Repositorio` avisa cada alta, edición y baja de eventos a un `EspejoEventos`. |
 | `cal/` | `Calendario` (espejo en el calendario del teléfono con `CalendarContract`), `Horario` (inicio/fin en ms) y `Avisos` (cuándo avisar cada evento); los dos últimos, Kotlin puro con tests. |
 | `voz/` | `Dictado`: `SpeechRecognizer` en el dispositivo; si falta el idioma, reintenta con el estándar. |
-| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar; en el mes, tocar un día solo lo elige y muestra abajo eventos y notas, que se editan desde ahí; debajo, botones Evento y Nota para cargar en esa fecha; tocar un día vacío no abre nada), `Pantallas` (Ajustes), `PersonasUi` (Ajustes > Personas, selector "De" del editor y `LocalPersonas` para pintar los eventos de otros), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
+| `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar; en el mes, tocar un día solo lo elige y muestra abajo eventos y notas, que se editan desde ahí; debajo, botones Evento y Nota para cargar en esa fecha; tocar un día vacío no abre nada), `Pantallas` (Ajustes, con la sección Servidor: dirección, token y marcas), `Novedades` (pestañas Noticias y Promos, y los bloques "Mejor promo de hoy" y "Noticias" de Hoy), `PersonasUi` (Ajustes > Personas, selector "De" del editor y `LocalPersonas` para pintar los eventos de otros), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
+| `srv/` | Cliente del servidor casero: `Modelos` (promos, noticias y `TextoPromo` con los textos de las tarjetas; Kotlin puro con tests) y `Servidor` (`GET /hoy` con `HttpURLConnection` + `org.json`, caché en `servidor_hoy.json`, se actualiza al abrir la app si pasaron 30 min o cambió el día). |
 | `widget/` | Widgets Glance: `CapturaWidget` (barra delgada con "Dictar", "Escribir", "Tarea" y "Nota"; los dos últimos abren el editor para crear directo, sin IA; si el widget mide menos de 340 dp quedan solo los íconos) y `PendientesWidget` ("Tu día", 4×2: mosaico Bento de agenda, pendientes y notas; solo salen los bloques con algo y se reparten el lugar según cuántas filas tiene cada uno: con tres, el más cargado va a lo ancho y los otros dos abajo; si no queda nada hoy, la agenda muestra el próximo día con eventos y su fecha como título; el círculo marca la tarea como hecha). Los dos siguen el tema de Ajustes con `PaletaWidget` (mismos roles que `Colores`). Se redibujan al cambiar tareas, eventos, notas o el tema, a las 8:00 y cada 30 min. |
 | `act/` | `Actualizador`: Ajustes > Actualizar app. Lee la release `agenda` por la API de GitHub (build = número en el título "Agenda (build N)", igual al `versionCode`), baja `agenda.apk` al caché (sigue la redirección sin el token) y abre el instalador con un `FileProvider` (`${applicationId}.archivos`). |
 | `diag/` | `Casos.kt`: 31 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
@@ -90,7 +91,10 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 - **Servidor casero** (`servidor/`, dic 2026): Python + FastAPI + SQLite en `lolo@192.168.0.24`, ver
   `servidor/README.md`. Junta promos de páginas oficiales y de guías de medios (RSS de iProfesional; las
   oficiales casi no traen promos en texto), las extrae con un LLM y las sirve en `GET /promos/hoy`. Después
-  se suman las noticias. Pestañas previstas en la app: Hoy, Agenda, Noticias, Promos y Ajustes.
+  se suman las noticias. Pestañas de la app: Hoy, Agenda, Noticias, Promos y Ajustes. Hoy muestra la mejor
+  promo y los 3 titulares solo si hay datos. Tocar una promo abre la app de la marca (`paquete_android`, sin
+  `<queries>`: `startActivity` con paquete explícito no lo necesita), o su ficha en Play Store, o la fuente.
+  `res/xml/red.xml` permite HTTP sin cifrar porque el servidor está en la red local o en Tailscale.
   Los cambios en `servidor/` no disparan el CI del APK (`paths-ignore`).
 - Si el día de la semana no coincide con la fecha ("jueves 8 de diciembre" y era martes) se avisa en la tarjeta.
 
@@ -119,7 +123,7 @@ afuera de la familia. Contraste: tinta 12:1 sobre cualquier bloque, tinta suave 
 Los colores van por rol en `Colores` (`fondo`, `bloque`, `acento`, `destacado`, `bloqueTareas`, …), nunca
 fijos en las pantallas. Hoy (`ui/Hoy.kt`): arriba el bloque de la fecha con el número grande, al lado
 "Ahora sigue" y la franja del día (8 a 22, con los eventos como bloques y una marca de la hora actual);
-debajo la agenda, y después pendientes y notas, cada uno a lo ancho. Fuentes variables en `res/font` (peso por variación).
+debajo la agenda, pendientes, mejor promo, titulares y notas, cada uno a lo ancho. Fuentes variables en `res/font` (peso por variación).
 Evitar: emojis, etiquetas en mayúsculas, separadores " · ", sombras, bordes en los bloques y colores
 dinámicos del sistema.
 

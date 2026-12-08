@@ -42,7 +42,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,6 +114,8 @@ fun PantallaAjustes(vm: AgendaViewModel) {
         Text("Ajustes", style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.tinta)
 
         SeccionActualizar(vm)
+
+        SeccionServidor(vm)
 
         Seccion("Apariencia")
         Text("Coral es el tema claro y Noche el oscuro.", style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave)
@@ -368,5 +374,60 @@ private fun FilaResumen(vm: AgendaViewModel, tipo: String, titulo: String, detal
             Text("Tocá la hora para cambiarla", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave, modifier = Modifier.padding(start = 10.dp).weight(1f))
             TextButton(onClick = { vm.probarResumen(tipo) }) { Text("Probar") }
         }
+    }
+}
+
+
+/**
+ * Ajustes > Servidor: dirección y token del servidor casero que arma promos y noticias
+ * (`servidor/` del repo). "Probar" no guarda; "Guardar" guarda y vuelve a bajar todo.
+ */
+@Composable
+private fun SeccionServidor(vm: AgendaViewModel) {
+    val c = LocalColores.current
+    val alcance = rememberCoroutineScope()
+    var url by remember { mutableStateOf(vm.ajustes.servidorUrl) }
+    var token by remember { mutableStateOf(vm.ajustes.servidorToken) }
+    var marcas by remember { mutableStateOf(vm.ajustes.marcasPromos) }
+    var resultado by remember { mutableStateOf<String?>(null) }
+    var probando by remember { mutableStateOf(false) }
+
+    Seccion("Servidor")
+    Text(
+        "Promos y noticias salen del servidor de casa. Fuera de casa hace falta Tailscale; si no llega, se ve lo último que bajó.",
+        style = MaterialTheme.typography.bodyMedium, color = c.tintaSuave,
+    )
+    Bloque {
+        OutlinedTextField(
+            url, { url = it }, label = { Text("Dirección") }, placeholder = { Text("192.168.0.24:8077") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            token, { token = it }, label = { Text("Token") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            marcas, { marcas = it }, label = { Text("Marcas de promos") }, placeholder = { Text("Todas (o ypf,shell,carrefour)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(
+                enabled = !probando,
+                onClick = {
+                    probando = true
+                    alcance.launch {
+                        resultado = vm.probarServidor(url, token)
+                        probando = false
+                    }
+                },
+            ) { Text(if (probando) "Probando…" else "Probar") }
+            Spacer(Modifier.weight(1f))
+            Button(onClick = {
+                vm.ajustes.marcasPromos = marcas
+                vm.guardarServidor(url, token)
+                resultado = "Guardado."
+            }) { Text("Guardar") }
+        }
+        resultado?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave) }
     }
 }

@@ -7,6 +7,8 @@
   python -m app.cli guias               # qué notas de las guías se leerían y para qué marcas
   python -m app.cli agregar-guia URL "Título" [--medio iProfesional] [--fecha 2026-12-02]
                                         # suma a mano una guía que ya no está en el RSS
+  python -m app.cli noticias            # arma las noticias del día y las guarda
+  python -m app.cli noticias --ver      # muestra las guardadas
   python -m app.cli hoy                 # lista las promos de hoy en la consola
 """
 from __future__ import annotations
@@ -21,6 +23,7 @@ from .config import CONFIG, cargar_config, cargar_fuentes
 from .extractor import extraer_promos
 from .guias import buscar_notas
 from .modelos import DIAS
+from .noticias import a_json, armar_noticias
 from .pipeline import correr_sync
 from .ranking import promos_de_hoy
 from .scraper import descargar_html, html_a_texto, partir_texto
@@ -78,6 +81,8 @@ def main() -> None:
     g.add_argument("titulo", help="Tiene que nombrar el rubro o la marca y hablar de descuentos")
     g.add_argument("--medio", default="iProfesional")
     g.add_argument("--fecha", help="AAAA-MM-DD; por defecto, hoy")
+    n = sub.add_parser("noticias")
+    n.add_argument("--ver", action="store_true", help="Solo mostrar las guardadas")
     sub.add_parser("hoy")
     args = parser.parse_args()
 
@@ -93,6 +98,18 @@ def main() -> None:
         print("Guardada. Corré `python -m app.cli guias` para ver a qué marcas le toca.")
     elif args.cmd == "guias":
         asyncio.run(_guias())
+    elif args.cmd == "noticias":
+        if not args.ver:
+            noticias = asyncio.run(armar_noticias(datetime.now(CONFIG.zona_horaria)))
+            if noticias:
+                db.guardar_noticias(a_json(noticias))
+            else:
+                print("No salió ninguna noticia (¿falló el LLM o los feeds?): se mantienen las anteriores.")
+        datos, cuando = db.ultimas_noticias()
+        print(f"Noticias guardadas ({cuando}):\n")
+        for d in datos:
+            medios = ", ".join(f["medio"] for f in d["fuentes"])
+            print(f"[{d['puntaje']}] {d['nombre_categoria']:<13} {d['titulo']}  ({medios})\n{'':>18}{d['resumen']}\n")
     elif args.cmd == "hoy":
         _hoy()
 

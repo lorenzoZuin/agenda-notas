@@ -1,8 +1,8 @@
-# Servidor de la Agenda: promos del día
+# Servidor de la Agenda: promos y noticias del día
 
-Corre en el servidor casero (`ssh lolo@192.168.0.24`). Todos los días a la madrugada junta las promos
-de cada marca, las convierte en datos con un LLM y las guarda en SQLite. La app pide `GET /promos/hoy`
-y recibe las promos del día ordenadas de mejor a peor. Más adelante se suman las noticias.
+Corre en el servidor casero (`ssh lolo@192.168.0.24`). Todos los días junta las promos de cada marca y
+las noticias importantes, las procesa con un LLM y las guarda en SQLite. La app pide `GET /hoy` y recibe
+todo junto: promos ordenadas de mejor a peor y noticias por bloque (Argentina, Economía, Internacional).
 
 ```
 timer 05:40 ─► páginas oficiales (httpx / Playwright) ─┐
@@ -29,6 +29,26 @@ python -m app.cli agregar-guia "https://www.iprofesional.com/energia/470736-desc
 ```
 
 Cada promo guarda su `fuente` ("oficial", "iProfesional" o "manual") y su `fuente_url`.
+
+## Noticias
+
+Configuradas en `config/noticias.yaml`. Dos veces por día (06:15 y 18:15):
+
+1. Lee los RSS de Infobae (política, economía, América), TN, Cadena 3 y, para el mundo, Reuters, BBC World
+   y NYT World. Cadena 3 y Reuters no tienen RSS propio: se leen con una búsqueda de Google News por sitio.
+2. Descarta las notas de más de 30 horas y las de deportes, policiales y espectáculos (por URL y título).
+3. Junta la misma noticia de distintos medios por parecido de títulos.
+4. El LLM le pone a cada una un puntaje del 1 al 5 con el criterio de Lorenzo (5: desastres, guerras,
+   protestas graves; 4: decisiones de gobierno, medidas económicas, empresas grandes; 1-2: policiales,
+   farándula, deportes), una categoría, y un título y resumen en español hechos **solo** con el título y la
+   bajada del RSS. También marca la misma noticia en otro idioma, para unirla.
+5. Quedan las de puntaje 4 o 5, hasta 5 por bloque, ordenadas por puntaje, cuántos medios la cubren y
+   lo más nuevo. Cada noticia trae los links a todos los medios que la publicaron.
+
+```bash
+python -m app.cli noticias          # las arma y las guarda
+python -m app.cli noticias --ver    # muestra las guardadas
+```
 
 ## Instalación
 
@@ -66,7 +86,7 @@ python -m app.cli scrapear && python -m app.cli hoy
 ```bash
 sudo cp deploy/*.service deploy/*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now promos-api.service promos-scrape.timer
+sudo systemctl enable --now promos-api.service promos-scrape.timer noticias.timer
 curl http://localhost:8077/salud
 ```
 
@@ -77,6 +97,9 @@ está en `http://192.168.0.24:8077/docs` y el esquema en `/openapi.json` (de ah�
 
 | Método | Ruta | Para qué |
 |---|---|---|
+| GET | `/hoy` | Todo lo del día en un pedido: `promos`, `noticias` y `noticias_actualizadas`. `marcas=ypf,shell` |
+| GET | `/noticias/hoy` | Las últimas noticias armadas |
+| POST | `/noticias/actualizar` | Volver a armar las noticias en segundo plano |
 | GET | `/promos/hoy` | Promos de hoy ordenadas. `marcas=ypf,shell`, `ahora=true` (respeta franjas horarias), `fecha=AAAA-MM-DD` |
 | GET | `/marcas` | Estado de cada marca: último scrapeo bien hecho, último error y cantidad de promos |
 | POST | `/promos/manual` | Cargar una promo a mano (La Celeste). No se borra con los scrapeos |

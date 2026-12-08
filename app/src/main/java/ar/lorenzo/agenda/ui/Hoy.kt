@@ -116,7 +116,7 @@ private fun cuantoFalta(e: Evento, dia: LocalDate, ahora: Int): String {
 }
 
 @Composable
-fun PantallaHoy(vm: AgendaViewModel) {
+fun PantallaHoy(vm: AgendaViewModel, onVerPromos: () -> Unit = {}, onVerNoticias: () -> Unit = {}) {
     val dia by vm.dia.collectAsState()
     val eventos by vm.eventosDia.collectAsState()
     val notas by vm.notasDia.collectAsState()
@@ -146,6 +146,11 @@ fun PantallaHoy(vm: AgendaViewModel) {
         item { BloqueAgenda(vm, eventos, dia, prox?.id) }
         // Las tareas no tienen fecha: siempre se ven todas las pendientes, sea cual sea el día elegido.
         item { BloqueTareas(vm, pendientes, hechas, Modifier.fillMaxWidth()) }
+        // Del servidor casero: solo cuando se mira el día de hoy (no se muestra nada si no hay datos)
+        if (esHoy) {
+            item { BloqueMejorPromo(vm, onVerPromos) }
+            item { BloqueTitulares(vm, onVerNoticias) }
+        }
         item { BloqueNotas(vm, notas, esHoy, Modifier.fillMaxWidth()) }
     }
 }

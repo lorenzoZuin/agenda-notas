@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.reanudarPendientes()
+        vm.actualizarServidor()
     }
 
     override fun onStop() {
@@ -127,6 +130,8 @@ class MainActivity : ComponentActivity() {
 private enum class Pestania(val titulo: String, val icono: ImageVector) {
     HOY("Hoy", Icons.Default.Home),
     AGENDA("Agenda", Icons.Default.DateRange),
+    NOTICIAS("Noticias", Icons.Default.Info),
+    PROMOS("Promos", Icons.Default.ShoppingCart),
     AJUSTES("Ajustes", Icons.Default.Settings),
 }
 
@@ -183,8 +188,14 @@ private fun App(vm: AgendaViewModel) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (Pestania.entries[pestania]) {
-                Pestania.HOY -> PantallaHoy(vm)
+                Pestania.HOY -> PantallaHoy(
+                    vm,
+                    onVerPromos = { pestania = Pestania.PROMOS.ordinal },
+                    onVerNoticias = { pestania = Pestania.NOTICIAS.ordinal },
+                )
                 Pestania.AGENDA -> PantallaAgenda(vm)
+                Pestania.NOTICIAS -> PantallaNoticias(vm)
+                Pestania.PROMOS -> PantallaPromos(vm)
                 Pestania.AJUSTES -> PantallaAjustes(vm)
             }
         }

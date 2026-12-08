@@ -60,6 +60,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     val motor = a.motor
     val ajustes = a.ajustes
     val dictado = Dictado(application)
+    /** Promos y noticias del servidor casero. */
+    val servidor = a.servidor
 
     private val compartir = SharingStarted.WhileSubscribed(5_000)
 
@@ -133,6 +135,18 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         texto = ""
         capturar(t)
     }
+
+    /** Baja promos y noticias si hace falta (al abrir la app); con [forzar], siempre. */
+    fun actualizarServidor(forzar: Boolean = false) = viewModelScope.launch { servidor.actualizar(forzar) }
+
+    /** Guarda la dirección y el token del servidor y vuelve a bajar todo. */
+    fun guardarServidor(url: String, token: String) {
+        ajustes.servidorUrl = url
+        ajustes.servidorToken = token
+        actualizarServidor(forzar = true)
+    }
+
+    suspend fun probarServidor(url: String, token: String): String = servidor.probar(url, token)
 
     fun capturar(t: String) = viewModelScope.launch {
         repo.capturar(t)

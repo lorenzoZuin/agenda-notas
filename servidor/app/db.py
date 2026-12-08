@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS guias (
     publicada TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS noticias (
+    clave       TEXT PRIMARY KEY,   -- siempre 'ultimas': se guarda la última tanda completa
+    datos       TEXT NOT NULL,
+    actualizada TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS corridas (
     marca      TEXT PRIMARY KEY,
     ultima_ok  TEXT,
@@ -124,3 +130,19 @@ def guardar_guias(notas: list[tuple[str, str, str, str]], path: Path | None = No
 def guias_desde(desde_iso: str, path: Path | None = None) -> list[sqlite3.Row]:
     with conexion(path) as con:
         return con.execute("SELECT * FROM guias WHERE publicada >= ? ORDER BY publicada DESC", (desde_iso,)).fetchall()
+
+
+def guardar_noticias(datos_json: str, path: Path | None = None) -> None:
+    with conexion(path) as con:
+        con.execute(
+            "INSERT OR REPLACE INTO noticias (clave, datos, actualizada) VALUES ('ultimas', ?, ?)",
+            (datos_json, _ahora()),
+        )
+
+
+def ultimas_noticias(path: Path | None = None) -> tuple[list[dict], str | None]:
+    with conexion(path) as con:
+        fila = con.execute("SELECT datos, actualizada FROM noticias WHERE clave = 'ultimas'").fetchone()
+    if not fila:
+        return [], None
+    return json.loads(fila["datos"]), fila["actualizada"]

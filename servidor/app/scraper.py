@@ -37,7 +37,13 @@ async def _descargar_con_navegador(url: str) -> str:
         navegador = await pw.chromium.launch(headless=True)
         try:
             pagina = await navegador.new_page(user_agent=USER_AGENT, locale="es-AR")
-            await pagina.goto(url, wait_until="networkidle", timeout=60_000)
+            await pagina.goto(url, wait_until="load", timeout=60_000)
+            # Algunos sitios (Carrefour, Farmacity) nunca llegan a networkidle
+            # por analytics/chat abiertos: esperar un rato, sin fallar.
+            try:
+                await pagina.wait_for_load_state("networkidle", timeout=10_000)
+            except Exception:
+                pass
             # Bajar hasta el final para que carguen las secciones perezosas
             for _ in range(6):
                 await pagina.mouse.wheel(0, 2500)

@@ -349,9 +349,9 @@ private fun Chip(e: Evento, fondo: Color, tinta: Color, ver: (Evento?) -> Unit, 
 // ---------------------------------------------------------------- Mes
 
 /**
- * Tocar un día lo elige y muestra abajo lo que tiene (eventos y notas); se edita desde esa lista.
- * Debajo, dos botones cargan a mano un evento o una nota en esa fecha (las tareas no tienen fecha:
- * viven en Hoy). En la grilla los eventos solo se muestran.
+ * Tocar un día lo elige y muestra abajo sus eventos; se editan desde esa lista.
+ * Debajo, un botón carga a mano un evento en esa fecha (las tareas y las notas no tienen fecha:
+ * viven en Hoy y en Notas). En la grilla los eventos solo se muestran.
  */
 @Composable
 private fun VistaMes(
@@ -365,7 +365,6 @@ private fun VistaMes(
     val semanas = (primero.dayOfWeek.value - 1 + primero.lengthOfMonth() + 6) / 7
     val fin = inicio.plusDays(semanas * 7L - 1)
     val eventos by remember(inicio) { vm.repo.eventos.enRangoFlow(inicio.toEpochDay(), fin.toEpochDay()) }.collectAsState(emptyList())
-    val notas by remember(inicio) { vm.repo.notas.enRangoFlow(inicio.toEpochDay(), fin.toEpochDay()) }.collectAsState(emptyList())
     val nuevo: (Tipo, LocalDate) -> Unit = { t, d -> vm.editando = Edicion.nueva(t, d) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
@@ -379,12 +378,10 @@ private fun VistaMes(
                 Row(Modifier.fillMaxWidth()) {
                     (0 until 7).forEach { k ->
                         val d = inicio.plusDays(s * 7L + k)
-                        val e = d.toEpochDay()
                         val delMes = d.month == fecha.month
                         val esHoy = d == hoy
                         val sel = d == elegido
                         val delDia = eventos.filter { it.ocupa(d) }
-                        val otros = notas.count { it.dia == e }
                         Column(
                             Modifier.weight(1f).height(82.dp).padding(1.dp).clip(RoundedCornerShape(10.dp))
                                 .background(if (sel) c.acentoSuave else Color.Transparent)
@@ -410,29 +407,21 @@ private fun VistaMes(
                             delDia.take(2).forEach { ev -> ChipMes(ev) }
                             val mas = (delDia.size - 2).coerceAtLeast(0)
                             if (mas > 0) Text("+$mas", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.tintaSuave)
-                            // Notas del día: un punto, para saber que hay algo más.
-                            if (otros > 0 && mas == 0) Box(Modifier.padding(top = 1.dp).size(5.dp).clip(CircleShape).background(c.tintaSuave))
                         }
                     }
                 }
             }
         }
         // Lo del día elegido
-        val ep = elegido.toEpochDay()
         val delElegido = eventos.filter { it.ocupa(elegido) }
-        val notasDia = notas.filter { it.dia == ep }
         Text(
             Formato.diaLargo(elegido, hoy).replaceFirstChar { it.uppercase() },
             style = MaterialTheme.typography.titleMedium, color = c.tinta,
             modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 4.dp),
         )
         Column(Modifier.padding(horizontal = 10.dp)) {
-            if (delElegido.isEmpty() && notasDia.isEmpty()) Vacio("Nada agendado este día.")
+            if (delElegido.isEmpty()) Vacio("Nada agendado este día.")
             delElegido.forEach { e -> FilaEvento(e, elegido, onVer = ver) { editar(e) } }
-            if (notasDia.isNotEmpty()) {
-                Subtitulo("Notas")
-                notasDia.forEach { n -> FilaNota(n) { vm.editando = Edicion(Tipo.NOTA, n.id) } }
-            }
             Spacer(Modifier.height(12.dp))
             BotonesNuevo { t -> nuevo(t, elegido) }
         }
@@ -454,20 +443,12 @@ private fun ChipMes(e: Evento) {
     )
 }
 
-@Composable
-private fun Subtitulo(texto: String) {
-    Text(
-        texto, style = MaterialTheme.typography.titleSmall, color = LocalColores.current.tintaSuave,
-        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
-    )
-}
-
-/** Bloques para cargar a mano un evento o una nota en el día elegido (las tareas se cargan desde la barra, sin fecha). */
+/** Bloque para cargar a mano un evento en el día elegido (tareas y notas no tienen fecha: se cargan desde la barra). */
 @Composable
 private fun BotonesNuevo(onElegir: (Tipo) -> Unit) {
     val c = LocalColores.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Tipo.EVENTO to c.bloqueEventos, Tipo.NOTA to c.bloqueNotas).forEach { (t, fondo) ->
+        listOf(Tipo.EVENTO to c.bloqueEventos).forEach { (t, fondo) ->
             Box(
                 Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(16.dp)).background(fondo)
                     .clickable(onClickLabel = "Nuevo ${t.etiqueta.lowercase()}") { onElegir(t) },

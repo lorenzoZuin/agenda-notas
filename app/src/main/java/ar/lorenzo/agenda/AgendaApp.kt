@@ -144,6 +144,8 @@ class AgendaApp : Application() {
         Resumenes.programar(this)
         // Las tareas ya no tienen fecha: las viejas pasan la suya al texto (una sola vez).
         ambito.launch { runCatching { repo.quitarFechasDeTareas() } }
+        // Notas estilo Keep: crea la General y le pasa las notas de antes, que eran de un día (una sola vez).
+        ambito.launch { runCatching { repo.prepararNotas() } }
         actualizarWidgetsAlCambiar()
         reprogramarRecordatoriosAlCambiar()
     }
@@ -160,13 +162,13 @@ class AgendaApp : Application() {
             .launchIn(ambito)
     }
 
-    /** Redibuja el widget del día cada vez que cambian las tareas, los eventos o las notas de hoy. */
+    /** Redibuja el widget del día cada vez que cambian las tareas, los eventos o la nota General. */
     @OptIn(FlowPreview::class)
     private fun actualizarWidgetsAlCambiar() {
         // El widget de captura no depende de los datos, pero se redibuja al arrancar por si cambió el APK.
         ambito.launch { runCatching { CapturaWidget.actualizar(this@AgendaApp) } }
         val hoy = LocalDate.now().toEpochDay()
-        combine(repo.tareas.pendientes(), repo.eventos.enRangoFlow(hoy, hoy + 1), repo.notas.delDia(hoy)) { _, _, _ -> }
+        combine(repo.tareas.pendientes(), repo.eventos.enRangoFlow(hoy, hoy + 1), repo.notas.generalFlow()) { _, _, _ -> }
             .debounce(400)
             .onEach { runCatching { PendientesWidget.actualizar(this) } }
             .launchIn(ambito)

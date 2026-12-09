@@ -73,7 +73,6 @@ import ar.lorenzo.agenda.R
 import ar.lorenzo.agenda.data.Campos
 import ar.lorenzo.agenda.data.Captura
 import ar.lorenzo.agenda.data.Evento
-import ar.lorenzo.agenda.data.Nota
 import ar.lorenzo.agenda.data.RespuestaConsulta
 import ar.lorenzo.agenda.data.Tarea
 import ar.lorenzo.agenda.texto.DateParser
@@ -81,9 +80,7 @@ import ar.lorenzo.agenda.texto.Formato
 import ar.lorenzo.agenda.texto.Tipo
 import ar.lorenzo.agenda.texto.Personas
 import ar.lorenzo.agenda.voz.EstadoDictado
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 private val TIPOS = listOf(Tipo.EVENTO, Tipo.TAREA, Tipo.NOTA)
 
@@ -242,7 +239,7 @@ fun TarjetaCaptura(vm: AgendaViewModel, cap: Captura) {
                     !lista -> "Interpretando lo que dijiste"
                     tipo == Tipo.EVENTO -> "Guardado en la agenda"
                     tipo == Tipo.TAREA -> "Guardado en pendientes"
-                    tipo == Tipo.NOTA -> "Guardado en notas"
+                    tipo == Tipo.NOTA -> "Anotado en la General"
                     else -> "Tu consulta"
                 }
                 Text(titulo, style = MaterialTheme.typography.labelLarge, color = c.tintaSuave, modifier = Modifier.weight(1f))
@@ -274,7 +271,7 @@ fun TarjetaCaptura(vm: AgendaViewModel, cap: Captura) {
 private fun Guardado(vm: AgendaViewModel, cap: Captura, tipo: Tipo?) {
     val c = LocalColores.current
     var campos by remember(cap.id, cap.refId, cap.tipo) { mutableStateOf<Campos?>(null) }
-    LaunchedEffect(cap.id, cap.refId, cap.tipo) { campos = vm.campos(tipo, cap.refId) }
+    LaunchedEffect(cap.id, cap.refId, cap.tipo, cap.renglon) { campos = vm.camposDe(cap) }
     campos?.let { k ->
         Text(k.texto, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = c.tinta)
         cuandoLegible(k, tipo)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.tinta) }
@@ -351,7 +348,7 @@ private fun Respuesta(vm: AgendaViewModel, cap: Captura) {
         }
         resp.notas.forEach { n ->
             Text(
-                n.texto, style = MaterialTheme.typography.bodyMedium,
+                n.titulo.ifBlank { n.texto }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().clickable { vm.editando = Edicion(Tipo.NOTA, n.id) }.padding(vertical = 3.dp),
             )
         }
@@ -515,23 +512,6 @@ fun FilaTarea(t: Tarea, onCheck: (Boolean) -> Unit, onClick: () -> Unit) {
     }
 }
 
-@Composable
-fun FilaNota(n: Nota, onClick: () -> Unit) {
-    val c = LocalColores.current
-    val hora = Instant.ofEpochMilli(n.creadaEn).atZone(ZoneId.systemDefault()).toLocalTime()
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp)) {
-        Text(
-            Formato.hora(hora.hour * 60 + hora.minute) ?: "",
-            style = EstiloHora.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium), color = c.tintaSuave,
-            modifier = Modifier.width(58.dp).padding(top = 2.dp),
-        )
-        Column(Modifier.weight(1f).padding(start = 28.dp)) {
-            Text(n.texto, style = MaterialTheme.typography.bodyLarge, color = c.tinta)
-            n.lugar?.let { Linea(Icons.Default.Place, it) }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Editor
 
 @Composable
@@ -566,7 +546,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
     val vistaPrevia = when {
         cuando.isBlank() -> when (tipo) {
             Tipo.EVENTO -> "Sin fecha: queda para hoy"
-            else -> "Queda en las notas de hoy"
+            else -> "Se agrega a la nota General"
         }
         leido.fecha == null && leido.hora == null -> "No entendí la fecha. Probá con «mañana a las 10»."
         else -> "Entendí: " + (cuandoLegible(entendido, tipo) ?: "")
@@ -600,8 +580,8 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
                     lugar, { lugar = it }, label = { Text("Lugar") }, placeholder = { Text("Opcional") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                // Las tareas no tienen fecha: si algo tiene día y hora, es un evento.
-                if (tipo != Tipo.TAREA) OutlinedTextField(
+                // Solo los eventos tienen fecha: las tareas y las notas no.
+                if (tipo == Tipo.EVENTO) OutlinedTextField(
                     cuando, { cuando = it },
                     label = { Text("Cuándo") },
                     placeholder = { Text("mañana de 10 a 11") },
@@ -622,7 +602,7 @@ fun Editor(vm: AgendaViewModel, e: Edicion) {
                     e, tipo,
                     Campos(
                         texto = texto.trim(), lugar = lugar.trim().ifEmpty { null },
-                        dia = leido.fecha?.toEpochDay().takeIf { tipo != Tipo.TAREA }, horaMin = leido.horaMin,
+                        dia = leido.fecha?.toEpochDay().takeIf { tipo == Tipo.EVENTO }, horaMin = leido.horaMin,
                         diaFin = leido.fechaFin?.toEpochDay(), horaFinMin = leido.horaFinMin,
                         persona = if (tipo == Tipo.EVENTO) deQuien else null,
                     ),

@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -130,6 +131,7 @@ class MainActivity : ComponentActivity() {
 private enum class Pestania(val titulo: String, val icono: ImageVector) {
     HOY("Hoy", Icons.Default.Home),
     AGENDA("Agenda", Icons.Default.DateRange),
+    NOTAS("Notas", Icons.Default.Edit),
     NOTICIAS("Noticias", Icons.Default.Info),
     PROMOS("Promos", Icons.Default.ShoppingCart),
     AJUSTES("Ajustes", Icons.Default.Settings),
@@ -192,15 +194,18 @@ private fun App(vm: AgendaViewModel) {
                     vm,
                     onVerPromos = { pestania = Pestania.PROMOS.ordinal },
                     onVerNoticias = { pestania = Pestania.NOTICIAS.ordinal },
+                    onVerNotas = { pestania = Pestania.NOTAS.ordinal },
                 )
                 Pestania.AGENDA -> PantallaAgenda(vm)
+                Pestania.NOTAS -> PantallaNotas(vm)
                 Pestania.NOTICIAS -> PantallaNoticias(vm)
                 Pestania.PROMOS -> PantallaPromos(vm)
                 Pestania.AJUSTES -> PantallaAjustes(vm)
             }
         }
     }
-    vm.editando?.let { Editor(vm, it) }
+    // Las notas tienen su editor a pantalla completa, estilo Keep.
+    vm.editando?.let { if (it.tipo == Tipo.NOTA) EditorNota(vm, it) else Editor(vm, it) }
 }
 
 /** Barra inferior propia: ícono y nombre; la pestaña activa va en el color de acento. */

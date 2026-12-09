@@ -1,6 +1,7 @@
 package ar.lorenzo.agenda.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -19,13 +20,25 @@ import java.time.LocalDate
 
 // Las fechas se guardan como "epoch day" (días desde 1970-01-01) y las horas como minutos desde medianoche.
 
+/**
+ * Nota estilo Keep (dic 2026): título, cuerpo de texto o lista con casillas, sin fecha a la vista.
+ * Una sola es la [general]: la que sale en Hoy y donde caen las frases dictadas que son notas.
+ */
 @Entity(tableName = "notas", indices = [Index("dia")])
 data class Nota(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val dia: Long,
+    /** Día en que se creó (antes las notas eran de un día; hoy no se muestra). */
+    val dia: Long = LocalDate.now().toEpochDay(),
+    /** Cuerpo. En una lista, un renglón por línea: "[ ] leche", "[x] pan" (ver [ar.lorenzo.agenda.texto.Notas]). */
     val texto: String,
     val lugar: String? = null,
     val creadaEn: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "''") val titulo: String = "",
+    @ColumnInfo(defaultValue = "0") val lista: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val general: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val fijada: Boolean = false,
+    /** 0 = nota de antes de la v4, atada a un día: al abrir la app se pasa a la General. */
+    @ColumnInfo(defaultValue = "0") val editadaEn: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "tareas", indices = [Index("hecha")])
@@ -81,6 +94,8 @@ data class Captura(
     val aviso: String? = null,
     val ms: Long? = null,
     val vista: Boolean = false,
+    /** Si fue una nota: el renglón que se agregó a la General (para mostrarlo, deshacerlo o convertirlo). */
+    val renglon: String? = null,
 ) {
     companion object {
         const val PENDIENTE = "pendiente"
@@ -103,6 +118,24 @@ interface NotaDao {
 
     @Query("SELECT * FROM notas ORDER BY dia DESC, creadaEn DESC LIMIT 1000")
     suspend fun todas(): List<Nota>
+
+    /** Todas para la pantalla Notas: la General, después las fijadas y después la última editada. */
+    @Query("SELECT * FROM notas ORDER BY general DESC, fijada DESC, editadaEn DESC")
+    fun todasFlow(): Flow<List<Nota>>
+
+    @Query("SELECT * FROM notas WHERE general = 1 ORDER BY id LIMIT 1")
+    suspend fun general(): Nota?
+
+    @Query("SELECT * FROM notas WHERE general = 1 ORDER BY id LIMIT 1")
+    fun generalFlow(): Flow<Nota?>
+
+    /** La nota que creó un editor (se identifica por el momento en que se abrió, ver Repositorio.guardarNota). */
+    @Query("SELECT * FROM notas WHERE creadaEn = :creadaEn AND general = 0 LIMIT 1")
+    suspend fun porCreacion(creadaEn: Long): Nota?
+
+    /** Notas de antes de la v4 (atadas a un día), para juntarlas en la General. */
+    @Query("SELECT * FROM notas WHERE general = 0 AND editadaEn = 0 ORDER BY dia, creadaEn")
+    suspend fun viejas(): List<Nota>
 
     @Query("SELECT * FROM notas WHERE id = :id")
     suspend fun get(id: Long): Nota?
@@ -194,7 +227,7 @@ interface CapturaDao {
     @Update suspend fun update(c: Captura)
 }
 
-@Database(entities = [Nota::class, Tarea::class, Evento::class, Captura::class], version = 3, exportSchema = true)
+@Database(entities = [Nota::class, Tarea::class, Evento::class, Captura::class], version = 4, exportSchema = true)
 abstract class AgendaDb : RoomDatabase() {
     abstract fun notas(): NotaDao
     abstract fun tareas(): TareaDao
@@ -204,7 +237,7 @@ abstract class AgendaDb : RoomDatabase() {
     companion object {
         fun crear(context: Context): AgendaDb =
             Room.databaseBuilder(context, AgendaDb::class.java, "agenda.db")
-                .addMigrations(MIGRACION_1_2, MIGRACION_2_3)
+                .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4)
                 .build()
 
         /** v2: id del evento en Google Calendar. */
@@ -218,6 +251,21 @@ abstract class AgendaDb : RoomDatabase() {
         private val MIGRACION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE eventos ADD COLUMN persona INTEGER")
+            }
+        }
+
+        /**
+         * v4: notas estilo Keep (título, lista, General, fijada) y el renglón que dejó cada captura en la General.
+         * Las notas que ya había quedan con editadaEn = 0 y al abrir la app se juntan en la General.
+         */
+        private val MIGRACION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notas ADD COLUMN titulo TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE notas ADD COLUMN lista INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notas ADD COLUMN general INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notas ADD COLUMN fijada INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notas ADD COLUMN editadaEn INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE capturas ADD COLUMN renglon TEXT")
             }
         }
     }

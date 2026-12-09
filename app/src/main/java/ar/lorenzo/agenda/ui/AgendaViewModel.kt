@@ -15,6 +15,7 @@ import ar.lorenzo.agenda.act.Version
 import ar.lorenzo.agenda.cal.CalendarioDisponible
 import ar.lorenzo.agenda.data.Campos
 import ar.lorenzo.agenda.data.Captura
+import ar.lorenzo.agenda.data.Nota
 import ar.lorenzo.agenda.data.RespuestaConsulta
 import ar.lorenzo.agenda.data.Tarea
 import ar.lorenzo.agenda.diag.CASOS
@@ -43,13 +44,15 @@ import java.util.Locale
 /**
  * Ítem abierto en el editor. Con [id] = [NUEVO] el editor crea uno en vez de editar;
  * [dia] precarga la fecha de uno nuevo (el día que se está mirando en Hoy).
+ * Las notas se abren en su propio editor a pantalla completa; [lista] crea una nota tipo lista.
  */
-data class Edicion(val tipo: Tipo, val id: Long, val dia: LocalDate? = null) {
+data class Edicion(val tipo: Tipo, val id: Long, val dia: LocalDate? = null, val lista: Boolean = false) {
     val esNueva get() = id == NUEVO
 
     companion object {
         const val NUEVO = 0L
         fun nueva(tipo: Tipo, dia: LocalDate? = null) = Edicion(tipo, NUEVO, dia)
+        fun nuevaLista() = Edicion(Tipo.NOTA, NUEVO, lista = true)
     }
 }
 
@@ -69,7 +72,9 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     val dia: StateFlow<LocalDate> = _dia
 
     val eventosDia = _dia.flatMapLatest { repo.eventos.delDia(it.toEpochDay()) }.stateIn(viewModelScope, compartir, emptyList())
-    val notasDia = _dia.flatMapLatest { repo.notas.delDia(it.toEpochDay()) }.stateIn(viewModelScope, compartir, emptyList())
+    /** La nota General (la de Hoy) y todas las notas, para la pestaña Notas. */
+    val general = repo.notas.generalFlow().stateIn(viewModelScope, compartir, null)
+    val notas = repo.notas.todasFlow().stateIn(viewModelScope, compartir, emptyList())
     val pendientes = repo.tareas.pendientes().stateIn(viewModelScope, compartir, emptyList())
     val hechas = repo.tareas.hechas().stateIn(viewModelScope, compartir, emptyList())
     val proximos = repo.eventos.proximos(LocalDate.now().toEpochDay()).stateIn(viewModelScope, compartir, emptyList())
@@ -172,6 +177,7 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     suspend fun campos(tipo: Tipo?, id: Long?): Campos? = repo.campos(tipo, id)
+    suspend fun camposDe(c: Captura): Campos? = repo.camposDe(c)
 
     suspend fun responder(c: Captura): Pair<String, RespuestaConsulta> {
         val hoy = LocalDate.ofEpochDay(c.diaBase)
@@ -193,6 +199,25 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         repo.borrar(e.tipo, e.id)
         editando = null
     }
+
+    // ---------- Notas ----------
+    suspend fun nota(id: Long): Nota? = repo.notas.get(id)
+
+    /** Guarda sin cerrar el editor (se llama al salir y mientras se escribe). Devuelve el id (el de una nueva, al crearla). */
+    suspend fun guardarNota(n: Nota): Long? = repo.guardarNota(n)
+
+    fun cerrarNota(n: Nota) = viewModelScope.launch {
+        repo.guardarNota(n)
+        editando = null
+    }
+
+    fun borrarNota(id: Long) = viewModelScope.launch {
+        repo.borrarNota(id)
+        editando = null
+    }
+
+    /** Tilda o destilda un renglón de una lista desde la tarjeta, sin abrir la nota. */
+    fun guardarNotaYa(n: Nota) = viewModelScope.launch { repo.guardarNota(n) }
 
     // ---------- Actualizar app ----------
     var actualizacion by mutableStateOf<EstadoActualizacion>(EstadoActualizacion.Inactivo)

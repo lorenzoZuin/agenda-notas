@@ -8,6 +8,7 @@ import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.texto.Cuando
 import ar.lorenzo.agenda.texto.DateParser
 import ar.lorenzo.agenda.texto.Formato
+import ar.lorenzo.agenda.texto.Notas
 import ar.lorenzo.agenda.texto.Persona
 import ar.lorenzo.agenda.texto.Personas
 import ar.lorenzo.agenda.texto.Reglas
@@ -85,6 +86,8 @@ class Procesador(
             repo.capturas.update(
                 c.copy(
                     estado = Captura.LISTA, tipo = r.tipo.clave, refId = id, conIA = r.conIA,
+                    // Las notas van como renglón a la General: se guarda cuál, para deshacerlo o convertirlo.
+                    renglon = if (r.tipo == Tipo.NOTA) Notas.renglon(r.texto, r.lugar) else null,
                     aviso = r.avisos.joinToString("\n").ifEmpty { null }, ms = r.ms,
                 )
             )

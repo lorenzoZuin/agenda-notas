@@ -46,6 +46,7 @@ import ar.lorenzo.agenda.app
 import ar.lorenzo.agenda.data.Evento
 import ar.lorenzo.agenda.texto.ColorPersona
 import ar.lorenzo.agenda.texto.Formato
+import ar.lorenzo.agenda.texto.Notas
 import ar.lorenzo.agenda.ui.MainActivity
 import ar.lorenzo.agenda.ui.tramo
 import java.time.LocalDate
@@ -146,8 +147,12 @@ class PendientesWidget : GlanceAppWidget() {
             Clase.TAREAS, "Pendientes",
             repo.tareas.pendientesLista().map { Fila(it.texto, detalle = it.lugar, tareaId = it.id) },
         )
-        // Las notas de hoy, la más nueva primero.
-        val notas = Seccion(Clase.NOTAS, "Notas", repo.notas.enRango(d, d).reversed().map { Fila(it.texto, detalle = it.lugar) })
+        // La nota General: lo último que anotaste primero (en una lista, solo lo que falta tildar).
+        val general = repo.notas.general()
+        val notas = Seccion(
+            Clase.NOTAS, general?.titulo?.ifBlank { null } ?: "Notas",
+            general?.let { g -> Notas.vistaPrevia(g.texto, g.lista, 50).reversed().map { Fila(it) } }.orEmpty(),
+        )
 
         val secciones = listOf(agenda, tareas, notas).filter { it.filas.isNotEmpty() }
         val paleta = PaletaWidget.de(context)

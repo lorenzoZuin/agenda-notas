@@ -172,6 +172,8 @@ dinámicos del sistema.
 - [x] Sincronizar eventos con Google Calendar (Ajustes > Google Calendar). Falta probarlo en el celular.
 - [ ] Backup: Auto Backup de Android a Google Drive más exportar/importar en JSON.
 - [ ] Usar un modelo más grande en la PC por la red local (Ollama). Opciones: laptop Lenovo LOQ con
-      16 GB y Nvidia (falta saber el modelo de placa) o un servidor siempre prendido (faltan CPU y RAM).
-      Orden previsto: laptop → servidor → celular.
+      16 GB y Nvidia (falta saber el modelo de placa) o un servidor siempre prendido.
+      Orden previsto: laptop → servidor → celular. El servidor casero no sirve para esto: Celeron G3930,
+      2 núcleos, sin AVX, 7,6 GB de RAM.
+- [ ] Terminar de instalar el servidor casero: ver "Estado de la instalación" en `servidor/README.md`.
 - [x] Recordatorios por evento (Ajustes > Recordatorios: No, 10 min, 30 min o 1 hora; por defecto 30). Falta probarlo en el celular.

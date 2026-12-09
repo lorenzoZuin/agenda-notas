@@ -90,6 +90,31 @@ sudo systemctl enable --now promos-api.service promos-scrape.timer noticias.time
 curl http://localhost:8077/salud
 ```
 
+## Estado de la instalación (9 dic 2026)
+
+Hecho en el servidor (`server`, Ubuntu 24.04, Tailscale `100.106.22.11`):
+
+- Pasos de Instalación y Probar las fuentes completos: repo en `~/agenda-notas` (remoto por **SSH**,
+  `git@github.com:lorenzoZuin/agenda-notas.git`: el servidor no tiene credenciales HTTPS), venv en
+  `servidor/.venv` (Python 3.11 de pyenv), Chromium de Playwright bajado, **18 passed**.
+- `.env` creado con `API_TOKEN` aleatorio (Lorenzo lo tiene para Ajustes > Servidor). **El LLM del `.env`
+  todavía no se configuró.**
+- `playwright install --with-deps` no se corrió (pide sudo); Chromium arranca igual sin eso.
+- Fuentes: `probar` anda en shell, carrefour y farmacity (salen las promos bancarias en texto). Carrefour y
+  Farmacity nunca llegaban a `networkidle` y cortaban a los 60 s: el scraper ahora espera `load` y hasta
+  10 s de `networkidle` sin fallar (commit `b4d7a00`). `guias` respondió bien pero sin notas que
+  coincidan (el RSS solo trae los últimos días).
+- **Hardware**: Celeron G3930, 2 núcleos, **sin AVX ni AVX2**, 7,6 GB de RAM, 87 GB libres. Ollama acá
+  sería muy lento, aun con un 2B: el LLM tiene que ir a la laptop (`OLLAMA_URL`) o a Anthropic.
+- Puertos ocupados: AdGuard Home en Docker usa 53, 3000 y 8080. nginx está deshabilitado. El 8077 está libre.
+
+Falta:
+
+1. Elegir el LLM y completarlo en `.env`; probar `python -m app.cli probar <marca> --llm`.
+2. `python -m app.cli scrapear && python -m app.cli hoy`.
+3. Ponerlo en marcha con systemd (necesita sudo, lo corre Lorenzo) y `curl http://localhost:8077/salud`.
+4. Cargar dirección (`http://100.106.22.11:8077` o la IP local) y token en la app.
+
 ## API
 
 Todas las rutas, salvo `/salud`, piden el header `X-Token: <API_TOKEN>`. La documentación interactiva

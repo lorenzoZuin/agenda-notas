@@ -46,7 +46,6 @@ import ar.lorenzo.agenda.app
 import ar.lorenzo.agenda.data.Evento
 import ar.lorenzo.agenda.texto.ColorPersona
 import ar.lorenzo.agenda.texto.Formato
-import ar.lorenzo.agenda.texto.Notas
 import ar.lorenzo.agenda.ui.MainActivity
 import ar.lorenzo.agenda.ui.tramo
 import java.time.LocalDate
@@ -70,7 +69,7 @@ private const val MAX_FILAS = 8
 /** Hasta dónde se busca el próximo evento cuando hoy no queda nada. */
 private const val DIAS_ADELANTE = 366L
 
-private enum class Clase { AGENDA, TAREAS, NOTAS }
+private enum class Clase { AGENDA, TAREAS, EVANGELIO }
 
 /** Una línea de un bloque. [detalle] (el lugar) va abajo, más chico, si sobra lugar. */
 private class Fila(
@@ -87,7 +86,7 @@ private class Fila(
 private class Seccion(val clase: Clase, val titulo: String, val filas: List<Fila>)
 
 /**
- * Widget "Tu día" en bloques Bento: agenda, pendientes y notas. La agenda muestra lo que queda de hoy; si no
+ * Widget "Tu día" en bloques Bento: agenda, pendientes y el evangelio del día (solo la cita, de Vatican News). La agenda muestra lo que queda de hoy; si no
  * queda nada, los eventos del próximo día que tenga alguno, con la fecha como título. Solo aparecen los bloques que tienen
  * algo y se reparten el lugar según cuántas cosas tiene cada uno: con tres, el más cargado es un
  * rectángulo a lo ancho y los otros dos van abajo; con dos, lado a lado (o uno arriba del otro si el
@@ -147,14 +146,15 @@ class PendientesWidget : GlanceAppWidget() {
             Clase.TAREAS, "Pendientes",
             repo.tareas.pendientesLista().map { Fila(it.texto, detalle = it.lugar, tareaId = it.id) },
         )
-        // La nota General: lo último que anotaste primero (en una lista, solo lo que falta tildar).
-        val general = repo.notas.general()
-        val notas = Seccion(
-            Clase.NOTAS, general?.titulo?.ifBlank { null } ?: "Notas",
-            general?.let { g -> Notas.vistaPrevia(g.texto, g.lista, 50).reversed().map { Fila(it) } }.orEmpty(),
+        // El evangelio de hoy: solo la cita ("Mateo 11, 11-15") y abajo el día litúrgico. Sin conexión
+        // y sin bajarlo antes, el bloque no aparece.
+        val ev = context.app.evangelios.delDia(hoy)
+        val evangelio = Seccion(
+            Clase.EVANGELIO, "Evangelio",
+            listOfNotNull(ev?.let { Fila(it.cita ?: it.encabezado ?: "Evangelio del día", detalle = it.diaLiturgico) }),
         )
 
-        val secciones = listOf(agenda, tareas, notas).filter { it.filas.isNotEmpty() }
+        val secciones = listOf(agenda, tareas, evangelio).filter { it.filas.isNotEmpty() }
         val paleta = PaletaWidget.de(context)
         val mes = hoy.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("es"))
         val fecha = "${Formato.nombreDia(hoy.dayOfWeek)}, $mes"
@@ -258,7 +258,7 @@ class PendientesWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Nada pendiente", style = TextStyle(color = p.tinta, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-            Text("Ni eventos, ni tareas, ni notas por hoy", maxLines = 2, style = TextStyle(color = p.suave, fontSize = 12.sp))
+            Text("Ni eventos ni tareas por hoy", maxLines = 2, style = TextStyle(color = p.suave, fontSize = 12.sp))
         }
     }
 
@@ -267,7 +267,7 @@ class PendientesWidget : GlanceAppWidget() {
         val fondo = when (s.clase) {
             Clase.AGENDA -> p.bloque
             Clase.TAREAS -> p.tareas
-            Clase.NOTAS -> p.notas
+            Clase.EVANGELIO -> p.notas
         }
         val disponible = h - PAD_V * 2 - ALTO_TITULO
         // Con lugar de sobra cada fila muestra también el lugar; si no, una línea por fila.
@@ -288,7 +288,7 @@ class PendientesWidget : GlanceAppWidget() {
                     style = TextStyle(color = p.tinta, fontSize = 13.sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier.defaultWeight(),
                 )
-                Text("${s.filas.size}", style = TextStyle(color = p.suave, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                if (s.clase != Clase.EVANGELIO) Text("${s.filas.size}", style = TextStyle(color = p.suave, fontSize = 13.sp, fontWeight = FontWeight.Bold))
             }
             visibles.forEach { f -> FilaBloque(p, s.clase, f, detallado && f.detalle != null, abrir) }
             if (faltan > 0 && entran > 0) {
@@ -323,10 +323,7 @@ class PendientesWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.size(15.dp), colorFilter = ColorFilter.tint(p.tinta),
                     )
                 }
-                Clase.NOTAS -> {
-                    Box(GlanceModifier.size(5.dp).background(p.tinta).cornerRadius(3.dp)) {}
-                    Spacer(GlanceModifier.width(9.dp))
-                }
+                Clase.EVANGELIO -> {}
             }
             f.color?.let { k ->
                 Box(GlanceModifier.width(3.dp).height(14.dp).background(p.persona(k)).cornerRadius(2.dp)) {}
@@ -344,7 +341,7 @@ class PendientesWidget : GlanceAppWidget() {
     }
 
     companion object {
-        /** Redibuja todos los widgets del día (al cambiar tareas, eventos, notas o el tema). */
+        /** Redibuja todos los widgets del día (al cambiar tareas, eventos o el tema). */
         suspend fun actualizar(context: Context) = PendientesWidget().updateAll(context)
     }
 }

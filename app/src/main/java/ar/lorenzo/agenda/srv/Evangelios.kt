@@ -37,27 +37,31 @@ class Evangelios(context: Context) {
     suspend fun cargar(dia: LocalDate, forzar: Boolean = false): Unit = candado.withLock {
         val actual = _estado.value
         if (!forzar && actual.dia == dia && actual.evangelio != null) return@withLock
-        val guardado = if (forzar) null else withContext(Dispatchers.IO) {
-            runCatching { archivo(dia).takeIf { it.exists() }?.readText()?.let(LectorEvangelio::cargar) }.getOrNull()
-        }
+        val guardado = if (forzar) null else guardado(dia)
         if (guardado != null) {
             _estado.value = EstadoEvangelio(dia, guardado)
             return@withLock
         }
         _estado.value = EstadoEvangelio(dia, cargando = true)
-        val res = runCatching {
-            withContext(Dispatchers.IO) {
-                val e = LectorEvangelio.leer(pedir(LectorEvangelio.url(dia)), dia)
-                    ?: throw ErrorServidor("Vatican News todavía no tiene el evangelio de ese día.")
-                archivo(dia).writeText(LectorEvangelio.guardar(e))
-                limpiar()
-                e
-            }
-        }
-        _estado.value = res.fold(
+        _estado.value = runCatching { bajar(dia) }.fold(
             onSuccess = { EstadoEvangelio(dia, it) },
             onFailure = { EstadoEvangelio(dia, error = mensaje(it)) },
         )
+    }
+
+    /** Para el widget: el de [dia] del disco o, si no está, de Vatican News; null si no se pudo. No toca [estado]. */
+    suspend fun delDia(dia: LocalDate): Evangelio? = guardado(dia) ?: runCatching { bajar(dia) }.getOrNull()
+
+    private suspend fun guardado(dia: LocalDate): Evangelio? = withContext(Dispatchers.IO) {
+        runCatching { archivo(dia).takeIf { it.exists() }?.readText()?.let(LectorEvangelio::cargar) }.getOrNull()
+    }
+
+    private suspend fun bajar(dia: LocalDate): Evangelio = withContext(Dispatchers.IO) {
+        val e = LectorEvangelio.leer(pedir(LectorEvangelio.url(dia)), dia)
+            ?: throw ErrorServidor("Vatican News todavía no tiene el evangelio de ese día.")
+        archivo(dia).writeText(LectorEvangelio.guardar(e))
+        limpiar()
+        e
     }
 
     /** Deja solo los [GUARDAR] archivos más nuevos. */

@@ -167,13 +167,13 @@ class AgendaApp : Application() {
             .launchIn(ambito)
     }
 
-    /** Redibuja el widget del día cada vez que cambian las tareas, los eventos o la nota General. */
+    /** Redibuja el widget del día cada vez que cambian las tareas o los eventos. */
     @OptIn(FlowPreview::class)
     private fun actualizarWidgetsAlCambiar() {
         // El widget de captura no depende de los datos, pero se redibuja al arrancar por si cambió el APK.
         ambito.launch { runCatching { CapturaWidget.actualizar(this@AgendaApp) } }
         val hoy = LocalDate.now().toEpochDay()
-        combine(repo.tareas.pendientes(), repo.eventos.enRangoFlow(hoy, hoy + 1), repo.notas.generalFlow()) { _, _, _ -> }
+        combine(repo.tareas.pendientes(), repo.eventos.enRangoFlow(hoy, hoy + 1)) { _, _ -> }
             .debounce(400)
             .onEach { runCatching { PendientesWidget.actualizar(this) } }
             .launchIn(ambito)

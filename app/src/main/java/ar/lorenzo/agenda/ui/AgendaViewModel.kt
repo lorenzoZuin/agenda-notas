@@ -74,8 +74,7 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     val dia: StateFlow<LocalDate> = _dia
 
     val eventosDia = _dia.flatMapLatest { repo.eventos.delDia(it.toEpochDay()) }.stateIn(viewModelScope, compartir, emptyList())
-    /** La nota General (la de Hoy) y todas las notas, para la pestaña Notas. */
-    val general = repo.notas.generalFlow().stateIn(viewModelScope, compartir, null)
+    /** Todas las notas, para la pestaña Notas. */
     val notas = repo.notas.todasFlow().stateIn(viewModelScope, compartir, emptyList())
     val pendientes = repo.tareas.pendientes().stateIn(viewModelScope, compartir, emptyList())
     val hechas = repo.tareas.hechas().stateIn(viewModelScope, compartir, emptyList())

@@ -35,7 +35,7 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
 | `ui/` | Compose: `Tema` (temas Coral y Noche), `Hoy` (pantalla principal en bloques), `AgendaVistas` (Agenda en lista, semana o mes; mantener apretado un evento muestra el detalle hasta soltar; en el mes, tocar un día solo lo elige y muestra abajo sus eventos, que se editan desde ahí; debajo, botón Evento para cargar en esa fecha; tocar un día vacío no abre nada), `NotasUi` (pestaña Notas en dos columnas con buscador, tarjetas y editor a pantalla completa), `Pantallas` (Ajustes, con la sección Servidor: dirección, token y marcas), `Novedades` (pestañas Noticias y Promos, y los bloques "Mejor promo de hoy" y "Noticias" de Hoy), `PersonasUi` (Ajustes > Personas, selector "De" del editor y `LocalPersonas` para pintar los eventos de otros), `Componentes` (barra de captura con botón "+" para cargar a mano un evento, tarea o nota sin IA; tarjetas, filas, editor), `AgendaViewModel`. |
 | `srv/` | Cliente del servidor casero: `Modelos` (promos, noticias y `TextoPromo` con los textos de las tarjetas; Kotlin puro con tests) y `Servidor` (`GET /hoy` con `HttpURLConnection` + `org.json`, caché en `servidor_hoy.json`, se actualiza al abrir la app si pasaron 30 min o cambió el día). |
 | `srv/` (evangelio) | `Evangelio` (`LectorEvangelio`: lee el HTML de Vatican News y guarda/lee la caché en texto plano; Kotlin puro con tests) y `Evangelios` (baja `vaticannews.va/es/evangelio-de-hoy/AAAA/MM/DD.html` directo desde el celular, sin el servidor casero; guarda los últimos 14 días en `evangelio/`). |
-| `widget/` | Widgets Glance: `CapturaWidget` (barra delgada con "Dictar", "Escribir", "Tarea" y "Nota"; los dos últimos abren el editor para crear directo, sin IA; si el widget mide menos de 340 dp quedan solo los íconos) y `PendientesWidget` ("Tu día", 4×2: mosaico Bento de agenda, pendientes y la nota General (lo último anotado primero); solo salen los bloques con algo y se reparten el lugar según cuántas filas tiene cada uno: con tres, el más cargado va a lo ancho y los otros dos abajo; si no queda nada hoy, la agenda muestra el próximo día con eventos y su fecha como título; el círculo marca la tarea como hecha). Los dos siguen el tema de Ajustes con `PaletaWidget` (mismos roles que `Colores`). Se redibujan al cambiar tareas, eventos, notas o el tema, a las 8:00 y cada 30 min. |
+| `widget/` | Widgets Glance: `CapturaWidget` (barra delgada con "Dictar", "Escribir", "Tarea" y "Nota"; los dos últimos abren el editor para crear directo, sin IA; si el widget mide menos de 340 dp quedan solo los íconos) y `PendientesWidget` ("Tu día", 4×2: mosaico Bento de agenda y pendientes, sin notas; solo salen los bloques con algo y se reparten el lugar según cuántas filas tiene cada uno; si no queda nada hoy, la agenda muestra el próximo día con eventos y su fecha como título; el círculo marca la tarea como hecha). Los dos siguen el tema de Ajustes con `PaletaWidget` (mismos roles que `Colores`). Se redibujan al cambiar tareas, eventos o el tema, a las 8:00 y cada 30 min. |
 | `act/` | `Actualizador`: Ajustes > Actualizar app. Lee la release `agenda` por la API de GitHub (build = número en el título "Agenda (build N)", igual al `versionCode`), baja `agenda.apk` al caché (sigue la redirección sin el token) y abre el instalador con un `FileProvider` (`${applicationId}.archivos`). |
 | `diag/` | `Casos.kt`: 31 frases de referencia con el resultado esperado (las usan los tests y el diagnóstico de Ajustes). |
 | `cpp/` | `llama_jni.cpp` + `CMakeLists.txt`. llama.cpp **fijado en `b12833`** (lo clona `scripts/fetch-llama.sh`). |
@@ -99,14 +99,16 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
   Los cambios en `servidor/` no disparan el CI del APK (`paths-ignore`).
 - **Notas estilo Keep** (dic 2026): las notas ya no son de un día. Cada una tiene título y es texto libre o lista
   con casillas (se guarda en `texto` como "[ ] leche" / "[x] pan", ver `texto/Notas.kt`), y se puede fijar arriba.
-  Hay una sola **General** (`Nota.general`), que no se borra: sale en Hoy (después de Pendientes) y en el widget, y
-  ahí caen como renglón al final las frases que la IA clasifica como nota (`Repositorio.anotarEnGeneral`; la
+  Hay una sola **General** (`Nota.general`), arriba de todo en la pestaña Notas, y ahí caen como renglón al final las frases que la IA clasifica como nota (`Repositorio.anotarEnGeneral`; la
   captura guarda el renglón en `Captura.renglon` para deshacerlo o convertirlo sin tocar el resto). Pestañas:
   Hoy, Agenda, Notas, Noticias, Promos y Ajustes. El editor guarda solo (a los 0,8 s de dejar de escribir y al
   salir); una nota nueva se reconoce por `creadaEn` para no duplicarla. Las notas de antes (las que quedan con
   `editadaEn = 0` tras la migración) se juntan en la General con su fecha al abrir la app (`prepararNotas`).
   El mes de Agenda ya no muestra notas.
-- **Evangelio del día** (dic 2026): bloque en Hoy debajo de la nota General, para el día elegido (también al
+  Desde dic 2026 las notas **no salen en Hoy ni en el widget**, solo en la pestaña Notas, y **la General también se
+  puede borrar** (desde el editor); si después se dicta una nota, se vuelve a crear vacía. `prepararNotas` solo la crea
+  si hay notas viejas para juntar.
+- **Evangelio del día** (dic 2026): bloque en Hoy debajo de Pendientes, para el día elegido (también al
   pasar a otro día). Sale de Vatican News en castellano: se baja la página del día y se toma la sección
   `<h2>Evangelio del Día</h2>` (párrafos del `div.section__content` siguiente) y el día litúrgico
   (`.indicazioneLiturgica span`). El primer párrafo suele ser "Lectura del santo evangelio según…" y el
@@ -140,7 +142,7 @@ afuera de la familia. Contraste: tinta 12:1 sobre cualquier bloque, tinta suave 
 Los colores van por rol en `Colores` (`fondo`, `bloque`, `acento`, `destacado`, `bloqueTareas`, …), nunca
 fijos en las pantallas. Hoy (`ui/Hoy.kt`): arriba el bloque de la fecha con el número grande, al lado
 "Ahora sigue" y la franja del día (8 a 22, con los eventos como bloques y una marca de la hora actual);
-debajo la agenda, pendientes, la nota General, el evangelio del día, mejor promo y titulares, cada uno a lo ancho. Fuentes variables en `res/font` (peso por variación).
+debajo la agenda, pendientes, el evangelio del día, mejor promo y titulares, cada uno a lo ancho. Fuentes variables en `res/font` (peso por variación).
 Evitar: emojis, etiquetas en mayúsculas, separadores " · ", sombras, bordes en los bloques y colores
 dinámicos del sistema.
 

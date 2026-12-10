@@ -89,8 +89,8 @@ class Repositorio(val db: AgendaDb) {
     suspend fun borrar(tipo: Tipo?, id: Long?) {
         if (id == null) return
         when (tipo) {
-            // La General no se borra nunca.
-            Tipo.NOTA -> notas.get(id)?.let { if (!it.general) notas.delete(it) }
+            // También la General: si después se dicta una nota, se vuelve a crear vacía.
+            Tipo.NOTA -> notas.get(id)?.let { notas.delete(it) }
             Tipo.TAREA -> tareas.get(id)?.let { tareas.delete(it) }
             Tipo.EVENTO -> eventos.get(id)?.let {
                 eventos.delete(it)
@@ -229,7 +229,7 @@ class Repositorio(val db: AgendaDb) {
         antes.id
     }
 
-    /** Borra una nota (la General no se puede borrar). */
+    /** Borra una nota (también la General). */
     suspend fun borrarNota(id: Long) = borrar(Tipo.NOTA, id)
 
     /**
@@ -237,9 +237,9 @@ class Repositorio(val db: AgendaDb) {
      * una por renglón con su fecha. Se corre al abrir la app; la segunda vez no hace nada.
      */
     suspend fun prepararNotas(hoy: LocalDate = LocalDate.now()) {
-        val g = general()
         val viejas = notas.viejas()
         if (viejas.isEmpty()) return
+        val g = general()
         val renglones = Notas.deDias(viejas.map { Triple(it.fecha, it.texto, it.lugar) }, hoy)
         val texto = if (g.texto.isBlank()) renglones else renglones + "\n" + g.texto
         notas.update(g.copy(texto = if (g.lista) Notas.aLista(texto) else texto, editadaEn = System.currentTimeMillis()))

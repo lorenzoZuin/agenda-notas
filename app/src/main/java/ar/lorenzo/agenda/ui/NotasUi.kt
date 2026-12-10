@@ -354,7 +354,7 @@ fun EditorNota(vm: AgendaViewModel, e: Edicion) {
                 }) {
                     Text(if (lista) "Pasar a texto" else "Hacer lista", color = c.tinta, style = MaterialTheme.typography.labelLarge)
                 }
-                if (n != null && !n.general && id != Edicion.NUEVO) IconButton(onClick = { confirmarBorrar = true }) {
+                if (n != null && id != Edicion.NUEVO) IconButton(onClick = { confirmarBorrar = true }) {
                     Icon(Icons.Default.Delete, "Borrar la nota", tint = c.tinta)
                 }
             }

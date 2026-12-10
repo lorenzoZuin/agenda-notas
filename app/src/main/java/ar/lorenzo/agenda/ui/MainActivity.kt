@@ -194,7 +194,6 @@ private fun App(vm: AgendaViewModel) {
                     vm,
                     onVerPromos = { pestania = Pestania.PROMOS.ordinal },
                     onVerNoticias = { pestania = Pestania.NOTICIAS.ordinal },
-                    onVerNotas = { pestania = Pestania.NOTAS.ordinal },
                 )
                 Pestania.AGENDA -> PantallaAgenda(vm)
                 Pestania.NOTAS -> PantallaNotas(vm)

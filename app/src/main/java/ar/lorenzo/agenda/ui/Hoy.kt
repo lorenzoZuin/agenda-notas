@@ -53,10 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ar.lorenzo.agenda.data.Evento
-import ar.lorenzo.agenda.data.Nota
 import ar.lorenzo.agenda.data.Tarea
 import ar.lorenzo.agenda.texto.Formato
-import ar.lorenzo.agenda.texto.Notas
 import ar.lorenzo.agenda.texto.Tipo
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -120,11 +118,10 @@ private fun cuantoFalta(e: Evento, dia: LocalDate, ahora: Int): String {
 
 @Composable
 fun PantallaHoy(
-    vm: AgendaViewModel, onVerPromos: () -> Unit = {}, onVerNoticias: () -> Unit = {}, onVerNotas: () -> Unit = {},
+    vm: AgendaViewModel, onVerPromos: () -> Unit = {}, onVerNoticias: () -> Unit = {},
 ) {
     val dia by vm.dia.collectAsState()
     val eventos by vm.eventosDia.collectAsState()
-    val general by vm.general.collectAsState()
     val pendientes by vm.pendientes.collectAsState()
     val hechas by vm.hechas.collectAsState()
     val recientes by vm.recientes.collectAsState()
@@ -152,8 +149,6 @@ fun PantallaHoy(
         item { BloqueAgenda(vm, eventos, dia, prox?.id) }
         // Las tareas no tienen fecha: siempre se ven todas las pendientes, sea cual sea el día elegido.
         item { BloqueTareas(vm, pendientes, hechas, Modifier.fillMaxWidth()) }
-        // La nota General, siempre (no depende del día elegido).
-        item { BloqueGeneral(vm, general, onVerNotas) }
         // El evangelio del día elegido, de Vatican News
         item { BloqueEvangelio(vm, dia) }
         // Del servidor casero: solo cuando se mira el día de hoy (no se muestra nada si no hay datos)
@@ -424,26 +419,6 @@ private fun EnlaceBloque(texto: String, onClick: () -> Unit) {
         texto, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = LocalColores.current.tinta,
         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
     )
-}
-
-/** La nota General en Hoy: tocarla la abre; en una lista se tilda desde acá. Abajo, el acceso a todas las notas. */
-@Composable
-private fun BloqueGeneral(vm: AgendaViewModel, g: Nota?, onVerNotas: () -> Unit) {
-    val c = LocalColores.current
-    Column(
-        Modifier.fillMaxWidth().clip(Esquina).background(c.bloqueNotas)
-            .clickable(enabled = g != null, onClickLabel = "Abrir la nota") { g?.let { vm.editando = Edicion(Tipo.NOTA, it.id) } }
-            .padding(start = 14.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        TituloBloque(g?.titulo?.ifBlank { null } ?: Notas.TITULO_GENERAL, null, c.tinta)
-        if (g == null) Text("Lo que anotes o dictes como nota aparece acá.", style = MaterialTheme.typography.bodySmall, color = c.tinta)
-        else CuerpoNota(vm, g, maxRenglones = 12)
-        Row {
-            Spacer(Modifier.weight(1f))
-            EnlaceBloque("Todas las notas", onVerNotas)
-        }
-    }
 }
 
 /**

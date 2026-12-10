@@ -38,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,6 +132,7 @@ fun PantallaHoy(
     val ahora = minutoActual()
     val esHoy = dia == hoy
     val prox = proximo(eventos, dia, hoy, ahora)
+    LaunchedEffect(dia) { vm.cargarEvangelio(dia) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -151,6 +154,8 @@ fun PantallaHoy(
         item { BloqueTareas(vm, pendientes, hechas, Modifier.fillMaxWidth()) }
         // La nota General, siempre (no depende del día elegido).
         item { BloqueGeneral(vm, general, onVerNotas) }
+        // El evangelio del día elegido, de Vatican News
+        item { BloqueEvangelio(vm, dia) }
         // Del servidor casero: solo cuando se mira el día de hoy (no se muestra nada si no hay datos)
         if (esHoy) {
             item { BloqueMejorPromo(vm, onVerPromos) }
@@ -437,6 +442,60 @@ private fun BloqueGeneral(vm: AgendaViewModel, g: Nota?, onVerNotas: () -> Unit)
         Row {
             Spacer(Modifier.weight(1f))
             EnlaceBloque("Todas las notas", onVerNotas)
+        }
+    }
+}
+
+/**
+ * El evangelio del día elegido (Vatican News): la cita, el día litúrgico y el texto. Cerrado muestra los
+ * primeros renglones; tocarlo o "Leer completo" lo abre entero. "Vatican News" abre la página original.
+ */
+@Composable
+private fun BloqueEvangelio(vm: AgendaViewModel, dia: LocalDate) {
+    val c = LocalColores.current
+    val ctx = LocalContext.current
+    val estado by vm.evangelios.estado.collectAsState()
+    val e = estado.evangelio?.takeIf { estado.dia == dia }
+    var abierto by rememberSaveable(dia) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().clip(Esquina).background(c.bloque)
+            .clickable(enabled = e != null, onClickLabel = if (abierto) "Cerrar el evangelio" else "Leer el evangelio") { abierto = !abierto }
+            .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        TituloBloque("Evangelio del día", null, c.tinta)
+        when {
+            e != null -> {
+                Column(Modifier.padding(end = 6.dp)) {
+                    e.cita?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = c.acento) }
+                    e.diaLiturgico?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave) }
+                }
+                if (abierto) {
+                    e.encabezado?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave, modifier = Modifier.padding(end = 6.dp)) }
+                    e.parrafos.forEach { p ->
+                        Text(p, style = MaterialTheme.typography.bodyMedium, color = c.tinta, modifier = Modifier.padding(end = 6.dp))
+                    }
+                } else {
+                    Text(
+                        e.parrafos.joinToString(" ") { it.replace('\n', ' ') }, style = MaterialTheme.typography.bodyMedium, color = c.tinta,
+                        maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 6.dp),
+                    )
+                }
+                Row {
+                    EnlaceBloque(if (abierto) "Ver menos" else "Leer completo") { abierto = !abierto }
+                    Spacer(Modifier.weight(1f))
+                    EnlaceBloque("Vatican News") { abrirUrl(ctx, e.url) }
+                }
+            }
+            estado.dia == dia && estado.error != null -> {
+                Text(estado.error!!, style = MaterialTheme.typography.bodySmall, color = c.tintaSuave, modifier = Modifier.padding(end = 6.dp))
+                Row {
+                    EnlaceBloque("Reintentar") { vm.cargarEvangelio(dia, forzar = true) }
+                }
+            }
+            else -> {
+                Text("Buscando el evangelio…", style = MaterialTheme.typography.bodySmall, color = c.tintaSuave, modifier = Modifier.padding(bottom = 10.dp))
+            }
         }
     }
 }

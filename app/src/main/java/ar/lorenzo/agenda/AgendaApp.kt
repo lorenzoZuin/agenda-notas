@@ -12,6 +12,7 @@ import ar.lorenzo.agenda.ia.Motor
 import ar.lorenzo.agenda.proc.Procesador
 import ar.lorenzo.agenda.proc.Recordatorios
 import ar.lorenzo.agenda.proc.Resumenes
+import ar.lorenzo.agenda.srv.Evangelios
 import ar.lorenzo.agenda.srv.Servidor
 import ar.lorenzo.agenda.texto.Persona
 import ar.lorenzo.agenda.texto.Personas
@@ -117,6 +118,9 @@ class AgendaApp : Application() {
     /** Servidor casero: promos y noticias del día. */
     lateinit var servidor: Servidor
         private set
+    /** Evangelio del día, de Vatican News. */
+    lateinit var evangelios: Evangelios
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -127,6 +131,7 @@ class AgendaApp : Application() {
         motor = Motor(this, ajustes)
         procesador = Procesador(repo, motor) { ajustes.personas }
         servidor = Servidor(this, ajustes)
+        evangelios = Evangelios(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CANAL_PROCESO, "Procesando capturas", NotificationManager.IMPORTANCE_LOW)

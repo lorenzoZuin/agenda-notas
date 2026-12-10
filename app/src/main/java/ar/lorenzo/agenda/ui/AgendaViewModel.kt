@@ -65,6 +65,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     val dictado = Dictado(application)
     /** Promos y noticias del servidor casero. */
     val servidor = a.servidor
+    /** Evangelio del día elegido (Vatican News). */
+    val evangelios = a.evangelios
 
     private val compartir = SharingStarted.WhileSubscribed(5_000)
 
@@ -143,6 +145,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Baja promos y noticias si hace falta (al abrir la app); con [forzar], siempre. */
     fun actualizarServidor(forzar: Boolean = false) = viewModelScope.launch { servidor.actualizar(forzar) }
+
+    fun cargarEvangelio(dia: LocalDate, forzar: Boolean = false) = viewModelScope.launch { evangelios.cargar(dia, forzar) }
 
     /** Guarda la dirección y el token del servidor y vuelve a bajar todo. */
     fun guardarServidor(url: String, token: String) {

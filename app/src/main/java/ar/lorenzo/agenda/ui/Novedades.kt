@@ -166,7 +166,7 @@ private fun TarjetaPromo(p: PromoDia, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- Noticias
 
-private val ORDEN_CATEGORIAS = listOf("argentina", "economia", "internacional")
+private val ORDEN_CATEGORIAS = listOf("internacional", "argentina", "economia")
 
 @Composable
 fun PantallaNoticias(vm: AgendaViewModel) {

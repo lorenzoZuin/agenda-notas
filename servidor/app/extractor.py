@@ -1,6 +1,7 @@
-"""Extracción de promos desde texto con un LLM (Ollama local o Anthropic)."""
+"""Extracción de promos desde texto con un LLM (Ollama local, Anthropic o Gemini)."""
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 import logging
@@ -118,7 +119,40 @@ def promos_desde_json(crudo: str, marcas: dict[str, dict], url: str, fuente: str
 async def _llamar_llm(prompt: str, esquema: dict) -> str:
     if CONFIG.llm_proveedor == "anthropic":
         return await _llamar_anthropic(prompt)
+    if CONFIG.llm_proveedor == "gemini":
+        return await _llamar_gemini(prompt, esquema)
     return await _llamar_ollama(prompt, esquema)
+
+
+async def _llamar_gemini(prompt: str, esquema: dict) -> str:
+    if not CONFIG.gemini_api_key:
+        raise RuntimeError("Falta GEMINI_API_KEY")
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{CONFIG.gemini_modelo}:generateContent"
+    )
+    cuerpo = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+            # Sin el esquema, Gemini a veces omite campos (ej. "id" de las noticias)
+            "responseJsonSchema": esquema,
+        },
+    }
+    async with httpx.AsyncClient(timeout=CONFIG.timeout_llm) as cliente:
+        for intento in range(4):
+            r = await cliente.post(
+                url, headers={"x-goog-api-key": CONFIG.gemini_api_key}, json=cuerpo
+            )
+            # El plan gratis limita pedidos por minuto: esperar y reintentar
+            if r.status_code in (429, 503) and intento < 3:
+                await asyncio.sleep(20 * (intento + 1))
+                continue
+            r.raise_for_status()
+            break
+    partes = r.json()["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in partes)
 
 
 async def _llamar_ollama(prompt: str, esquema: dict) -> str:

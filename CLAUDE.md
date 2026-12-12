@@ -175,5 +175,5 @@ dinámicos del sistema.
       16 GB y Nvidia (falta saber el modelo de placa) o un servidor siempre prendido.
       Orden previsto: laptop → servidor → celular. El servidor casero no sirve para esto: Celeron G3930,
       2 núcleos, sin AVX, 7,6 GB de RAM.
-- [ ] Terminar de instalar el servidor casero: ver "Estado de la instalación" en `servidor/README.md`.
+- [x] Instalar el servidor casero (12 dic 2026, LLM con Gemini gratis): ver "Estado de la instalación" en `servidor/README.md`.
 - [x] Recordatorios por evento (Ajustes > Recordatorios: No, 10 min, 30 min o 1 hora; por defecto 30). Falta probarlo en el celular.

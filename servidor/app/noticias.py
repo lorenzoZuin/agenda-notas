@@ -6,6 +6,7 @@ instituciones y empresas grandes). Nada de policiales sueltos, farándula ni dep
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -334,13 +335,217 @@ def armar(grupos: list[Grupo], evaluaciones: list[dict | None], conf: dict) -> l
     return elegidas
 
 
+# ---------------------------------------------------------------- repetidas entre lotes
+
+ESQUEMA_REPETIDAS = {
+    "type": "object",
+    "properties": {
+        "repetidas": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"ids": {"type": "array", "items": {"type": "integer"}}},
+                "required": ["ids"],
+            },
+        }
+    },
+    "required": ["repetidas"],
+}
+
+INSTRUCCIONES_REPETIDAS = """Te paso titulares numerados. Algunos pueden contar el MISMO hecho con otras palabras
+(por ejemplo, la misma explosión, la misma medida o el mismo anuncio). Devolvé los grupos de ids que son el
+mismo hecho. No juntes hechos distintos aunque sean del mismo tema. Si no hay repetidas, una lista vacía.
+
+Devolvé SOLO un JSON {{"repetidas": [{{"ids": [..]}}, ...]}}.
+
+TITULARES:
+{lista}
+"""
+
+
+async def unir_repetidas(noticias: list[Noticia]) -> list[Noticia]:
+    """El LLM solo ve un lote por vez: acá se juntan las repetidas entre lotes distintos."""
+    if len(noticias) < 2:
+        return noticias
+    lista = "\n".join(f"[{k}] {n.titulo} | {n.resumen[:160]}" for k, n in enumerate(noticias))
+    try:
+        datos = _parsear_json(await _llamar_llm(INSTRUCCIONES_REPETIDAS.format(lista=lista), ESQUEMA_REPETIDAS))
+    except Exception as e:  # sin esto, igual hay noticias (solo que repetidas)
+        log.warning("No se pudieron unir las repetidas: %s", e)
+        return noticias
+    absorbida: set[int] = set()
+    for g in datos.get("repetidas", []) if isinstance(datos, dict) else []:
+        ids = sorted({i for i in (g.get("ids") or []) if isinstance(i, int) and 0 <= i < len(noticias)} - absorbida)
+        if len(ids) < 2:
+            continue
+        # La lista viene ordenada: la primera es la de más puntaje y cobertura
+        base, resto = noticias[ids[0]], [noticias[i] for i in ids[1:]]
+        medios = {f.medio for f in base.fuentes}
+        for n in resto:
+            for f in n.fuentes:
+                if f.medio not in medios:
+                    medios.add(f.medio)
+                    base.fuentes.append(f)
+        base.puntaje = max([base.puntaje] + [n.puntaje for n in resto])
+        base.cobertura = len(medios)
+        base.publicada = max([base.publicada] + [n.publicada for n in resto])
+        absorbida.update(ids[1:])
+    quedan = [n for k, n in enumerate(noticias) if k not in absorbida]
+    quedan.sort(key=lambda n: (n.puntaje, n.cobertura, n.publicada), reverse=True)
+    return quedan
+
+
+def limitar(noticias: list[Noticia], maximo: int) -> list[Noticia]:
+    elegidas, por_cat = [], {c: 0 for c in CATEGORIAS}
+    for n in noticias:
+        if por_cat[n.categoria] < maximo:
+            por_cat[n.categoria] += 1
+            elegidas.append(n)
+    return elegidas
+
+
+# ---------------------------------------------------------------- leer las notas y redactar
+
+# Sitios que no dejan leer la nota sin navegador o suscripción (o son links de Google News)
+NO_SE_LEEN = ("news.google.com", "nytimes.com")
+LARGO_NOTA = 3500
+
+
+def texto_de_nota(html: str) -> str:
+    """Cuerpo de la nota: el articleBody del JSON-LD si está (TN, Infobae), si no los párrafos largos."""
+    s = BeautifulSoup(html, "html.parser")
+    for j in s.find_all("script", type="application/ld+json"):
+        try:
+            d = json.loads(j.string or "")
+        except (json.JSONDecodeError, TypeError):
+            continue
+        pila = d if isinstance(d, list) else [d]
+        while pila:
+            x = pila.pop()
+            if isinstance(x, dict):
+                if isinstance(x.get("articleBody"), str) and len(x["articleBody"]) > 200:
+                    return re.sub(r"\s+", " ", BeautifulSoup(x["articleBody"], "html.parser").get_text(" ")).strip()
+                pila.extend(v for v in x.values() if isinstance(v, (dict, list)))
+            elif isinstance(x, list):
+                pila.extend(x)
+    for t in s(["script", "style", "nav", "header", "footer", "aside", "figure"]):
+        t.decompose()
+    parrafos = [p.get_text(" ", strip=True) for p in s.find_all("p")]
+    return re.sub(r"\s+", " ", " ".join(p for p in parrafos if len(p) > 60)).strip()
+
+
+async def leer_nota(cliente: httpx.AsyncClient, url: str) -> str:
+    if any(d in url for d in NO_SE_LEEN):
+        return ""
+    try:
+        r = await cliente.get(url)
+        r.raise_for_status()
+        return texto_de_nota(r.text)[:LARGO_NOTA]
+    except Exception as e:
+        log.info("No se pudo leer %s: %s", url, e)
+        return ""
+
+
+ESQUEMA_REDACCION = {
+    "type": "object",
+    "properties": {
+        "noticias": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "titulo": {"type": "string"},
+                    "resumen": {"type": "string"},
+                },
+                "required": ["id", "titulo", "resumen"],
+            },
+        }
+    },
+    "required": ["noticias"],
+}
+
+INSTRUCCIONES_REDACCION = """Sos el editor de un resumen diario de noticias para una persona de Córdoba, Argentina.
+Hoy es {hoy}. Te paso noticias numeradas con el texto de la nota (de uno o más medios; si no se pudo leer,
+solo el título y la bajada). Leelas y para CADA una escribí:
+
+- titulo: máximo 80 caracteres. Que diga el hecho: quién hizo qué y el dato principal (cifra, decisión,
+  resultado). Nada de clickbait: sin preguntas, sin signos de exclamación, sin "EN VIVO", sin "lo que se
+  sabe", "qué pasó", "impactante", "polémica" ni adjetivos que generen intriga.
+- resumen: UNA sola oración, máximo 220 caracteres, con lo más importante que no está en el título: la
+  conclusión, la consecuencia o los números concretos (montos, porcentajes, cantidades, fechas). Solo datos
+  que estén en el texto; si los medios dan cifras distintas, usá la más reciente o "al menos". Sin opinión.
+
+Todo en español rioplatense neutro, aunque la nota esté en inglés.
+Devolvé SOLO un JSON {{"noticias": [{{"id": .., "titulo": "..", "resumen": ".."}}, ...]}} con un elemento por cada id.
+
+NOTICIAS:
+{lista}
+"""
+
+
+async def redactar(noticias: list[Noticia], hoy: str) -> list[Noticia]:
+    """Lee las notas elegidas y reescribe título y resumen con lo importante."""
+    if not noticias:
+        return noticias
+    sem = asyncio.Semaphore(4)
+
+    async def leer(cliente, n: Noticia) -> list[tuple[str, str]]:
+        textos = []
+        for f in n.fuentes:
+            if len(textos) == 2:
+                break
+            async with sem:
+                t = await leer_nota(cliente, f.url)
+            if t:
+                textos.append((f.medio, t))
+        return textos
+
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as c:
+        leidas = await asyncio.gather(*(leer(c, n) for n in noticias))
+    log.info("Notas leídas: %d de %d noticias", sum(1 for t in leidas if t), len(noticias))
+
+    bloques = []
+    for k, (n, textos) in enumerate(zip(noticias, leidas)):
+        if textos:
+            cuerpo = "\n".join(f"({medio}) {t}" for medio, t in textos)
+        else:
+            cuerpo = "\n".join(f"({f.medio}) {f.titulo}" for f in n.fuentes) + f"\nBajada: {n.resumen}"
+        bloques.append(f"[{k}] {n.titulo}\n{cuerpo}")
+
+    # De a 5 por llamada, para no mandar un pedido enorme
+    for ini in range(0, len(noticias), 5):
+        lista = "\n\n".join(bloques[ini:ini + 5])
+        try:
+            datos = _parsear_json(await _llamar_llm(
+                INSTRUCCIONES_REDACCION.format(hoy=hoy, lista=lista), ESQUEMA_REDACCION))
+        except Exception as e:  # se quedan el título y resumen de la primera pasada
+            log.warning("No se pudo redactar el lote %d: %s", ini, e)
+            continue
+        for d in datos.get("noticias", []) if isinstance(datos, dict) else []:
+            try:
+                k = int(d.get("id"))
+            except (TypeError, ValueError):
+                continue
+            if ini <= k < min(ini + 5, len(noticias)):
+                if str(d.get("titulo") or "").strip():
+                    noticias[k].titulo = str(d["titulo"]).strip()[:120]
+                if str(d.get("resumen") or "").strip():
+                    noticias[k].resumen = str(d["resumen"]).strip()[:400]
+    return noticias
+
+
 async def armar_noticias(ahora: datetime, conf: dict | None = None) -> list[Noticia]:
     conf = conf or cargar_conf()
     items = filtrar(await leer_feeds(conf), conf, ahora)
     grupos = agrupar(items)
     log.info("Noticias: %d notas en %d grupos", len(items), len(grupos))
     evaluaciones = await evaluar(grupos, conf, ahora.date().isoformat())
-    return armar(grupos, evaluaciones, conf)
+    maximo = conf.get("maximo_por_categoria", 5)
+    # Primero todas las candidatas (el doble por categoría), después se unen las repetidas y se recorta
+    candidatas = armar(grupos, evaluaciones, {**conf, "maximo_por_categoria": maximo * 2})
+    elegidas = limitar(await unir_repetidas(candidatas), maximo)
+    return await redactar(elegidas, ahora.date().isoformat())
 
 
 def a_json(noticias: list[Noticia]) -> str:

@@ -91,6 +91,11 @@ async def test_flujo_completo_con_llm_simulado(monkeypatch, tmp_path):
 
     monkeypatch.setattr(noticias, "leer_feeds", feeds)
     monkeypatch.setattr(noticias, "_llamar_llm", llm)
+
+    async def sin_red(cliente, url):
+        return ""
+
+    monkeypatch.setattr(noticias, "leer_nota", sin_red)
     res = await noticias.armar_noticias(AHORA, CONF)
     db.guardar_noticias(noticias.a_json(res))
 
@@ -98,3 +103,30 @@ async def test_flujo_completo_con_llm_simulado(monkeypatch, tmp_path):
     r = TestClient(app).get("/hoy").json()
     assert [n["titulo"] for n in r["noticias"]] == ["Suben las tarifas de luz"]
     assert r["noticias"][0]["nombre_categoria"] == "Economía" and "promos" in r
+
+
+def test_texto_de_nota_usa_json_ld_o_parrafos():
+    cuerpo = "La inflación de noviembre fue de 2,1% según el INDEC. " * 6
+    con_ld = f'<script type="application/ld+json">{json.dumps({"@graph": [{"articleBody": cuerpo}]})}</script><p>corto</p>'
+    assert noticias.texto_de_nota(con_ld).startswith("La inflación de noviembre")
+    sin_ld = f"<nav><p>{'menu ' * 20}</p></nav><p>{cuerpo}</p><p>Compartir</p>"
+    t = noticias.texto_de_nota(sin_ld)
+    assert "INDEC" in t and "Compartir" not in t and "menu" not in t
+
+
+@pytest.mark.asyncio
+async def test_unir_repetidas_entre_lotes(monkeypatch):
+    def nota(titulo, medio, puntaje):
+        return noticias.Noticia(id=titulo, titulo=titulo, resumen="", categoria="internacional",
+                                nombre_categoria="Internacional", puntaje=puntaje, cobertura=1,
+                                publicada="2026-12-12T10:00:00+00:00",
+                                fuentes=[noticias.Fuente(medio=medio, url=f"https://{medio}/x", titulo=titulo)])
+
+    async def llm(prompt, esquema):
+        return json.dumps({"repetidas": [{"ids": [0, 2]}]})
+
+    monkeypatch.setattr(noticias, "_llamar_llm", llm)
+    res = await noticias.unir_repetidas([nota("Explosión en Serbia", "BBC", 5), nota("Otra cosa", "TN", 4),
+                                         nota("Explosión en fábrica serbia", "Infobae", 4)])
+    assert [n.titulo for n in res] == ["Explosión en Serbia", "Otra cosa"]
+    assert res[0].cobertura == 2 and {f.medio for f in res[0].fuentes} == {"BBC", "Infobae"}

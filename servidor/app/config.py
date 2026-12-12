@@ -38,7 +38,7 @@ class Config:
     # Token que el celular manda en el header X-Token. Vacío = sin autenticación.
     api_token: str = field(default_factory=lambda: os.getenv("API_TOKEN", ""))
 
-    # LLM: "ollama" (local) o "anthropic"
+    # LLM: "ollama" (local), "anthropic" o "gemini"
     llm_proveedor: str = field(default_factory=lambda: os.getenv("LLM_PROVEEDOR", "ollama"))
     ollama_url: str = field(default_factory=lambda: os.getenv("OLLAMA_URL", "http://localhost:11434"))
     ollama_modelo: str = field(default_factory=lambda: os.getenv("OLLAMA_MODELO", "qwen2.5:7b"))
@@ -46,6 +46,8 @@ class Config:
     anthropic_modelo: str = field(
         default_factory=lambda: os.getenv("ANTHROPIC_MODELO", "claude-haiku-5-5")
     )
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    gemini_modelo: str = field(default_factory=lambda: os.getenv("GEMINI_MODELO", "gemini-2.5-flash"))
 
     # Texto máximo que se le pasa al LLM por pedazo (caracteres)
     max_chars_pedazo: int = field(default_factory=lambda: int(os.getenv("MAX_CHARS_PEDAZO", "12000")))

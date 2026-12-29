@@ -76,6 +76,8 @@ Captura (voz/texto) ─► Room: Captura(pendiente) ─► ProcesadorService (pr
   pedidos por hora). Si vuelve a ser privado, se crea un token de solo lectura como secreto de Actions
   `AGENDA_TOKEN_LECTURA` y CI lo mete en `BuildConfig.TOKEN_ACTUALIZAR`. Android pide una vez permitir
   "Instalar apps desconocidas".
+- **Sin nada que recordar no hay notificación** (dic 2026): el resumen de la noche no sale si mañana no hay eventos;
+  el de la mañana, si hoy no hay eventos ni tareas pendientes. "Probar" lo avisa con un Toast.
 - **Eventos de otras personas** (dic 2026): en Ajustes > Personas se carga nombre, otros nombres ("catalina, mi novia")
   y un color de 5 (Salvia, Mar, Uva, Mostaza, Grafito). Si la frase de un evento nombra a alguien (palabra entera,
   sin tildes; gana la forma más larga), el evento queda a su nombre (`Evento.persona` = id, que no cambia al

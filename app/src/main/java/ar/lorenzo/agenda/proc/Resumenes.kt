@@ -27,6 +27,7 @@ import java.time.ZoneId
 
 /**
  * Resúmenes diarios: a la mañana, lo que tenés hoy; a la noche, lo que tenés mañana.
+ * Si no hay nada para recordar, no se notifica.
  * Se programan con alarmas exactas y se reprograman después de cada aviso, al reiniciar el
  * celular y al cambiar la hora o la zona horaria.
  */
@@ -72,11 +73,14 @@ object Resumenes {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Arma y muestra el resumen ya mismo (lo usan la alarma y el botón "Probar" de Ajustes). */
-    suspend fun mostrar(context: Context, tipo: String) {
+    /**
+     * Arma y muestra el resumen ya mismo (lo usan la alarma y el botón "Probar" de Ajustes).
+     * Devuelve false si no había nada para recordar.
+     */
+    suspend fun mostrar(context: Context, tipo: String): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) return true
         val repo = context.app.repo
         val hoy = LocalDate.now()
         val dia = if (tipo == MANANA) hoy else hoy.plusDays(1)
@@ -84,7 +88,15 @@ object Resumenes {
         val eventos = repo.eventos.enRango(d, d)
         // Las tareas no tienen fecha: a la mañana se recuerda cuántas hay pendientes.
         val pendientes = if (tipo == MANANA) repo.tareas.pendientesLista().size else 0
-        val (titulo, lineas) = armar(tipo, dia, eventos, pendientes)
+        val id = if (tipo == MANANA) 100 else 101
+        val avisos = context.getSystemService(NotificationManager::class.java)
+        val resumen = armar(tipo, dia, eventos, pendientes)
+        if (resumen == null) {
+            // Que no quede a la vista el de un día anterior.
+            avisos.cancel(id)
+            return false
+        }
+        val (titulo, lineas) = resumen
 
         val abrir = PendingIntent.getActivity(
             context, if (tipo == MANANA) 20 else 21,
@@ -103,15 +115,16 @@ object Resumenes {
             .setContentIntent(abrir)
             .setAutoCancel(true)
             .build()
-        context.getSystemService(NotificationManager::class.java).notify(if (tipo == MANANA) 100 else 101, n)
+        avisos.notify(id, n)
+        return true
     }
 
-    /** Título y líneas del resumen. Público para poder probarlo sin Android. */
-    fun armar(tipo: String, dia: LocalDate, eventos: List<Evento>, pendientes: Int): Pair<String, List<String>> {
+    /** Título y líneas del resumen, o null si no hay nada. Público para poder probarlo sin Android. */
+    fun armar(tipo: String, dia: LocalDate, eventos: List<Evento>, pendientes: Int): Pair<String, List<String>>? {
         val cuando = if (tipo == MANANA) "Hoy" else "Mañana"
         if (eventos.isEmpty()) {
-            val extra = if (pendientes > 0) listOf("Tenés ${plural(pendientes, "tarea pendiente", "tareas pendientes")}.") else emptyList()
-            return "$cuando no tenés nada agendado" to extra.ifEmpty { listOf("Día libre.") }
+            if (pendientes == 0) return null
+            return "$cuando no tenés nada agendado" to listOf("Tenés ${plural(pendientes, "tarea pendiente", "tareas pendientes")}.")
         }
         val titulo = "$cuando: ${plural(eventos.size, "evento", "eventos")}"
         val lineas = mutableListOf<String>()

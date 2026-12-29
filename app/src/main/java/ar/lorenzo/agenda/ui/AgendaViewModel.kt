@@ -1,5 +1,6 @@
 package ar.lorenzo.agenda.ui
 
+import android.widget.Toast
 import android.app.ActivityManager
 import android.app.Application
 import android.os.Build
@@ -353,7 +354,12 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         runCatching { PendientesWidget.actualizar(getApplication()) }
     }
 
-    fun probarResumen(tipo: String) = viewModelScope.launch { Resumenes.mostrar(getApplication(), tipo) }
+    fun probarResumen(tipo: String) = viewModelScope.launch {
+        if (!Resumenes.mostrar(getApplication(), tipo)) {
+            val dia = if (tipo == Resumenes.MANANA) "hoy" else "mañana"
+            Toast.makeText(getApplication(), "No hay nada para $dia: no se notifica", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // ---------- Diagnóstico ----------
     fun correrDiagnostico() = viewModelScope.launch {
